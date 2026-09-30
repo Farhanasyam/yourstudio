@@ -141,9 +141,6 @@ class ItemSeeder extends Seeder
             'Schoolplast LYRA' => 'Aksesoris Clay',
         ];
 
-        $baseBarcode = 1000000000;
-        $index = 0;
-
         foreach ($itemCategoryMap as $name => $categoryName) {
             $category = $categoriesByName->get($categoryName) ?? $defaultCategory;
 
@@ -161,20 +158,19 @@ class ItemSeeder extends Seeder
                 'is_active' => true,
             ]);
 
-            $barcodeValue = (string) ($baseBarcode + $index + 1);
+            // Same in-store EAN-13 ("20...") as the Barcode page makes
             Barcode::create([
                 'item_id' => $item->id,
-                'barcode_type' => 'CODE128',
-                'barcode_value' => $barcodeValue,
+                'barcode_type' => 'EAN13',
+                'barcode_value' => Barcode::generateValue($item->id),
                 'barcode_image_path' => null,
                 'is_active' => true,
                 'is_printed' => false,
                 'printed_at' => null,
                 'created_by' => $createdBy,
             ]);
-            $index++;
         }
 
-        $this->command->info('ItemSeeder: ' . count($itemCategoryMap) . ' produk Seni & Kerajinan (per kategori) beserta barcode CODE128 telah dibuat.');
+        $this->command->info('ItemSeeder: ' . count($itemCategoryMap) . ' produk Seni & Kerajinan (per kategori) beserta barcode EAN-13 telah dibuat.');
     }
 }
