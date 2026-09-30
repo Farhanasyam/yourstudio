@@ -14,10 +14,13 @@
                             <h6>Item Details</h6>
                             <div>
                                 @if($item->allBarcodes->isNotEmpty())
-                                    <a href="{{ route('barcodes.print-select', $item) }}" class="btn btn-success btn-sm">
+                                    <a href="{{ route('barcodes.labels', ['items' => [$item->id => 1]]) }}" target="_blank" class="btn btn-success btn-sm">
                                         <i class="fas fa-print"></i> Cetak Barcode
                                     </a>
                                 @endif
+                                <a href="{{ route('stock-card.index', ['item_id' => $item->id]) }}" class="btn btn-info btn-sm">
+                                    <i class="fas fa-clipboard-list"></i> Kartu Stok
+                                </a>
                                 <a href="{{ route('items.edit', $item) }}" class="btn btn-primary btn-sm">
                                     <i class="fas fa-edit"></i> Edit Item
                                 </a>
@@ -175,7 +178,7 @@
                         {{-- Barcode dari semua tipe --}}
                         @if($item->allBarcodes->isNotEmpty())
                             <hr class="horizontal dark">
-                            <h6 class="text-uppercase text-body text-xs font-weight-bolder mb-3">Barcode (Semua Tipe)</h6>
+                            <h6 class="text-uppercase text-body text-xs font-weight-bolder mb-3">Barcode <a href="{{ route('barcodes.index', ['search' => $item->sku]) }}" class="text-xs text-primary text-capitalize ms-2">Kelola</a></h6>
                             <div class="row">
                                 @foreach($item->allBarcodes as $barcode)
                                     <div class="col-md-4 col-lg-3 mb-4">
@@ -184,7 +187,7 @@
                                                 <span class="badge badge-sm bg-gradient-info mb-2">{{ $barcode->barcode_type }}</span>
                                                 <div class="mb-2 item-barcode-wrap d-flex justify-content-center align-items-center" data-value="{{ $barcode->barcode_value }}" data-format="{{ strtoupper($barcode->barcode_type) }}" style="min-height: 60px;"></div>
                                                 <small class="text-muted d-block text-center">{{ $barcode->barcode_value }}</small>
-                                                <a href="{{ route('barcodes.show', $barcode) }}" class="btn btn-link text-primary btn-sm mt-1 p-0">Detail</a>
+
                                             </div>
                                         </div>
                                     </div>
@@ -192,7 +195,7 @@
                             </div>
                         @else
                             <hr class="horizontal dark">
-                            <p class="text-muted text-sm mb-0">Belum ada barcode untuk item ini. Tambah dari menu Barcode.</p>
+                            <p class="text-muted text-sm mb-0">Belum ada barcode untuk item ini. <a href="{{ route('barcodes.index', ['search' => $item->sku]) }}">Buat atau tambahkan di halaman Barcode</a>.</p>
                         @endif
                     </div>
                 </div>

@@ -39,7 +39,7 @@
                 @endphp
                 
                 <x-search-form 
-                    placeholder="Search stock in by notes, supplier, user, or items..." 
+                    placeholder="Search stock in by code, supplier, item, user, or notes..." 
                     :filters="$filters" 
                     :showFilters="true" />
                 
@@ -56,13 +56,9 @@
                         @include('pages.stock-in.partials.table')
                     </div>
                     
-                    @if($stockIns->hasPages())
-                        <div class="card-footer">
-                            <div class="d-flex justify-content-center">
-                                {{ $stockIns->appends(request()->query())->links() }}
-                            </div>
-                        </div>
-                    @endif
+                    <div class="card-footer d-flex justify-content-center" id="paginationContainer">
+                        {{ $stockIns->links() }}
+                    </div>
                 </div>
             </div>
         </div>

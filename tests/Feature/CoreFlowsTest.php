@@ -58,28 +58,60 @@ class CoreFlowsTest extends TestCase
         $r = $this->get('/items?search=Uji&stock_status=low_stock', ['X-Requested-With' => 'XMLHttpRequest']);
         $this->check('Items AJAX filter', $r->getStatusCode() === 200, $this->describe($r));
         $r = $this->get("/items/{$item->id}/print-barcode");
-        $this->check('Item print-select page', $r->getStatusCode() === 200, $this->describe($r));
+        $this->check('Old item print-barcode link goes to label page', $r->isRedirect() && str_contains($r->headers->get('Location'), '/barcodes/labels'), $this->describe($r));
 
         // ---------- Barcode ----------
-        $r = $this->post('/barcodes', ['item_id' => $item->id, 'barcode_number' => 'UJI12345', 'barcode_type' => 'CODE128', 'is_active' => 'on']);
-        $bc = Barcode::where('barcode_value', 'UJI12345')->first();
-        $this->check('Barcode store', (bool) $bc, $this->describe($r));
-        $r = $this->put("/barcodes/{$bc->id}", ['item_id' => $item->id, 'barcode_number' => 'UJI12346', 'barcode_type' => 'CODE128', 'is_active' => 'on']);
-        $this->check('Barcode update', $bc->fresh()->barcode_value === 'UJI12346', $this->describe($r));
-        $r = $this->post('/barcodes/generate-all-types', ['item_id' => $item->id]);
-        $this->check('Barcode generate-all-types', Barcode::where('item_id', $item->id)->count() === 4, $this->describe($r) . ' count=' . Barcode::where('item_id', $item->id)->count());
-        $lens = Barcode::where('item_id', $item->id)->get()->map(fn($b) => $b->barcode_type . ':' . strlen($b->barcode_value))->implode(',');
-        $this->check('Generated barcode lengths (kasir autoscan=13)', true, $lens);
-        $r = $this->post('/barcodes/bulk-generate', ['barcode_type' => 'EAN13', 'generation_mode' => 'selected_items', 'item_ids' => [$item->id]]);
-        $this->check('Barcode bulk-generate', $r->getStatusCode() === 302 && !session('error'), $this->describe($r));
-        $r = $this->postJson('/barcodes/search', ['barcode_value' => Barcode::where('item_id', $item->id)->value('barcode_value')]);
+        // Generate for one item: an in-store EAN-13 ("20" prefix, valid check digit)
+        $r = $this->post('/barcodes/generate', ['item_ids' => [$item->id]]);
+        $gen = Barcode::where('item_id', $item->id)->first();
+        $this->check('Barcode generate for one item', $gen && $gen->barcode_type === 'EAN13' && preg_match('/^20\d{11}$/', $gen->barcode_value) && Barcode::detectType($gen->barcode_value) === 'EAN13', $this->describe($r) . ' ' . ($gen->barcode_value ?? '-'));
+        $this->post('/barcodes/generate', ['item_ids' => [$item->id]]);
+        $this->check('Generating again does not add a second code', Barcode::where('item_id', $item->id)->count() === 1);
+
+        // Generate for all: every item without a barcode gets exactly one, others untouched
+        $bare = Item::create(['name' => 'Tanpa Kode', 'sku' => 'UJI-NB', 'category_id' => $cat->id, 'purchase_price' => 1, 'selling_price' => 2, 'stock_quantity' => 1, 'minimum_stock' => 0, 'unit' => 'pcs']);
+        $before = Barcode::count();
+        $missing = Item::hasBarcode(false)->count();
+        $this->post('/barcodes/generate');
+        $this->check('Generate for all fills every item without barcode', Item::hasBarcode(false)->count() === 0 && Barcode::count() === $before + $missing && Barcode::where('item_id', $bare->id)->count() === 1);
+
+        // Packaging barcode typed/scanned onto an item
+        $r = $this->post('/barcodes/assign', ['item_id' => $item->id, 'barcode_value' => ' 8992761111113 ']);
+        $pack = Barcode::where('barcode_value', '8992761111113')->first();
+        $this->check('Assign packaging EAN-13', $pack && $pack->item_id === $item->id && $pack->barcode_type === 'EAN13', $this->describe($r));
+        $this->post('/barcodes/assign', ['item_id' => $item->id, 'barcode_value' => 'ABC-123']);
+        $this->check('Assign other code becomes CODE128', Barcode::where('barcode_value', 'ABC-123')->value('barcode_type') === 'CODE128');
+        $r = $this->post('/barcodes/assign', ['item_id' => $bare->id, 'barcode_value' => '8992761111113']);
+        $this->check('Duplicate code refused with owner name', Barcode::where('barcode_value', '8992761111113')->count() === 1 && str_contains((string) session('error'), 'Item Uji'), $this->describe($r));
+
+        $r = $this->postJson('/barcodes/search', ['barcode_value' => $gen->barcode_value]);
         $this->check('Barcode search API', $r->getStatusCode() === 200, $this->describe($r));
-        $r = $this->get('/barcodes?search=UJI', ['X-Requested-With' => 'XMLHttpRequest']);
-        $this->check('Barcodes AJAX list', $r->getStatusCode() === 200, $this->describe($r));
-        $b1 = Barcode::where('item_id', $item->id)->first();
-        foreach (["/barcodes/{$b1->id}", "/barcodes/{$b1->id}/edit", "/barcodes/{$b1->id}/print"] as $u) { $r = $this->get($u); $this->check("GET $u", $r->getStatusCode() === 200, $this->describe($r)); }
-        $r = $this->delete("/barcodes/{$b1->id}");
-        $this->check('Barcode delete', !Barcode::find($b1->id), $this->describe($r));
+        $r = $this->get('/barcodes?search=UJI-001');
+        $this->check('Barcodes page lists item with its codes', $r->getStatusCode() === 200 && str_contains($r->getContent(), $gen->barcode_value) && str_contains($r->getContent(), 'ABC-123'), $this->describe($r));
+
+        // Labels for several items, many per sheet
+        $r = $this->get("/barcodes/labels?items[{$item->id}]=3&items[{$bare->id}]=2");
+        $html = $r->getContent();
+        $this->check('Labels page for two items', $r->getStatusCode() === 200 && str_contains($html, '2 barang') && str_contains($html, '5 label'), $this->describe($r));
+        $this->check('Label prints the EAN-13 first', str_contains($html, '"value":"8992761111113"') || str_contains($html, '"value":"' . $gen->barcode_value . '"'));
+        $this->check('Printed barcode marked printed', Barcode::where('item_id', $item->id)->where('is_printed', true)->exists());
+        $noCode = Item::create(['name' => 'Belum Ada', 'sku' => 'UJI-NC', 'category_id' => $cat->id, 'purchase_price' => 1, 'selling_price' => 2, 'stock_quantity' => 1, 'minimum_stock' => 0, 'unit' => 'pcs']);
+        $this->check('Item without barcode listed as skipped', str_contains($this->get("/barcodes/labels?items[{$noCode->id}]=1")->getContent(), 'belum punya barcode'));
+
+        // Old URLs still work (redirects)
+        foreach (['/barcodes/create', '/barcodes/bulk-generate', "/barcodes/{$gen->id}", "/barcodes/{$gen->id}/edit", "/barcodes/{$gen->id}/print"] as $u) {
+            $r = $this->get($u);
+            $this->check("Old URL $u redirects", $r->isRedirect(), $this->describe($r));
+        }
+
+        $r = $this->delete("/barcodes/{$pack->id}");
+        $this->check('Barcode delete', !Barcode::find($pack->id), $this->describe($r));
+        $countBefore = Barcode::count();
+        $this->actingAs($kasir)->post('/barcodes/generate');
+        $this->actingAs($kasir)->post('/barcodes/assign', ['item_id' => $noCode->id, 'barcode_value' => 'KASIR-1']);
+        $this->check('Kasir cannot generate or assign', Barcode::count() === $countBefore);
+        $this->check('Kasir can open labels', $this->get("/barcodes/labels?items[{$item->id}]=1")->getStatusCode() === 200);
+        $this->actingAs($admin);
 
         // ---------- Kasir ----------
         $code = Barcode::where('item_id', $item->id)->where('is_active', true)->value('barcode_value');

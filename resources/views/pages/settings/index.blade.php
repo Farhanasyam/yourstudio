@@ -32,7 +32,8 @@
                                                               ($group === 'receipt' ? 'receipt' : 
                                                               ($group === 'inventory' ? 'boxes' : 
                                                               ($group === 'printer' ? 'print' : 
-                                                              ($group === 'notification' ? 'bell' : 'cog')))) }} me-2"></i>
+                                                              ($group === 'notification' ? 'bell' :
+                                                              ($group === 'kasir' ? 'cash-register' : 'cog'))))) }} me-2"></i>
                                             {{ ucfirst($group) }}
                                         </button>
                                         @endforeach

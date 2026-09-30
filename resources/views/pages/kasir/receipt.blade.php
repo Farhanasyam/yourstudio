@@ -443,6 +443,7 @@
         /* Action Buttons */
         .action-buttons {
             display: flex;
+            flex-wrap: wrap;
             gap: 15px;
             margin-top: 25px;
             padding-top: 20px;
@@ -485,7 +486,48 @@
             transform: translateY(-2px);
             box-shadow: 0 6px 20px rgba(72, 187, 120, 0.4);
         }
-        
+
+        .sub-line {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #4a5568;
+            margin-bottom: 4px;
+        }
+
+        .cancelled-stamp {
+            margin: 10px auto;
+            width: fit-content;
+            padding: 4px 14px;
+            border: 3px solid #e53e3e;
+            color: #e53e3e;
+            font-weight: 800;
+            letter-spacing: 3px;
+            transform: rotate(-4deg);
+        }
+
+        .btn-invoice {
+            flex: 1 1 100%;
+            padding: 10px 20px;
+            border: 1px solid #5b3a17;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #5b3a17;
+            background: #faf6f1;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-invoice:hover {
+            background: #5b3a17;
+            color: white;
+        }
+
         @media print {
             body {
                 padding: 0;
@@ -646,7 +688,18 @@
                     <span class="info-colon">:</span>
                     <span class="info-value">{{ $transaction->cashier->name ?? '-' }}</span>
                 </div>
+                @if($transaction->customer_name)
+                <div class="info-line">
+                    <div class="info-icon"><i class="fas fa-user-tag"></i></div>
+                    <span class="info-label">Pelanggan</span>
+                    <span class="info-colon">:</span>
+                    <span class="info-value">{{ $transaction->customer_name }}</span>
+                </div>
+                @endif
             </div>
+            @if($transaction->status === 'cancelled')
+            <div class="cancelled-stamp">DIBATALKAN</div>
+            @endif
 
             <!-- Items Header -->
             <div class="items-header">
@@ -676,6 +729,16 @@
 
             <!-- Total -->
             <div class="totals">
+                @if((float) $transaction->discount_amount > 0)
+                <div class="sub-line">
+                    <span>Subtotal</span>
+                    <span>Rp {{ number_format($transaction->subtotal, 0, ',', '.') }}</span>
+                </div>
+                <div class="sub-line">
+                    <span>Diskon</span>
+                    <span>- Rp {{ number_format($transaction->discount_amount, 0, ',', '.') }}</span>
+                </div>
+                @endif
                 <div class="total-line">
                     <span class="total-label"><i class="fas fa-calculator"></i>TOTAL PEMBAYARAN</span>
                     <span class="total-amount">Rp {{ number_format($transaction->total_amount, 0, ',', '.') }}</span>
@@ -686,7 +749,7 @@
             <div class="payment-info">
                 <div class="payment-method">
                     <i class="fas fa-credit-card"></i>
-                    {{ strtoupper($transaction->payment_method) }}
+                    {{ ['cash' => 'TUNAI', 'card' => 'KARTU', 'transfer' => 'TRANSFER', 'qris' => 'QRIS'][$transaction->payment_method] ?? strtoupper($transaction->payment_method) }}
                 </div>
             </div>
 
@@ -722,6 +785,10 @@
                     <i class="fas fa-check-circle"></i>
                     Selesai
                 </button>
+                <a class="btn-invoice" href="{{ route('kasir.invoice', $transaction->id) }}" target="_blank">
+                    <i class="fas fa-file-invoice"></i>
+                    Cetak Invoice (A4)
+                </a>
             </div>
         </div>
     </div>

@@ -106,7 +106,53 @@ class Barcode extends Model
      */
     public function hasImage()
     {
-        return !is_null($this->barcode_image_path) && 
+        return !is_null($this->barcode_image_path) &&
                file_exists(storage_path('app/public/' . $this->barcode_image_path));
+    }
+
+    /** Printed on labels in this order of preference when an item has several barcodes. */
+    public const LABEL_PREFERENCE = ['EAN13', 'CODE128', 'CODE39', 'QR'];
+
+    /**
+     * New in-store barcode for an item: EAN-13 starting with "20" (the GS1 range reserved for
+     * a shop's own codes, so it never clashes with a real product barcode), then the item id and
+     * random digits, then the check digit. 13 digits, so the kasir adds it as soon as it is scanned.
+     */
+    public static function generateValue(int $itemId): string
+    {
+        do {
+            $code = '20' . str_pad((string) ($itemId % 1000000), 6, '0', STR_PAD_LEFT) . str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+            $value = $code . static::ean13CheckDigit($code);
+        } while (static::valueTaken($value));
+
+        return $value;
+    }
+
+    /**
+     * Type for a scanned/typed code: a valid EAN-13 stays EAN-13 (prints like the packaging),
+     * anything else is printed as CODE128, which can hold any letters and digits.
+     */
+    public static function detectType(string $value): string
+    {
+        if (preg_match('/^\d{13}$/', $value) && static::ean13CheckDigit(substr($value, 0, 12)) === (int) $value[12]) {
+            return 'EAN13';
+        }
+        return 'CODE128';
+    }
+
+    /** Is this code already used by any item (barcodes table or the item's own barcode field)? */
+    public static function valueTaken(string $value, ?int $ignoreBarcodeId = null): bool
+    {
+        return static::where('barcode_value', $value)->when($ignoreBarcodeId, fn ($q) => $q->where('id', '!=', $ignoreBarcodeId))->exists()
+            || Item::where('barcode', $value)->exists();
+    }
+
+    public static function ean13CheckDigit(string $first12): int
+    {
+        $sum = 0;
+        for ($i = 0; $i < 12; $i++) {
+            $sum += (int) $first12[$i] * ($i % 2 === 0 ? 1 : 3);
+        }
+        return (10 - $sum % 10) % 10;
     }
 }

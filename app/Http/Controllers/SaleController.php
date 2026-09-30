@@ -36,9 +36,10 @@ class SaleController extends Controller
                   ->orWhereHas('cashier', function($cashierQuery) use ($search) {
                       $cashierQuery->where('name', 'like', "%{$search}%");
                   })
-                  ->orWhereHas('transactionItems.item', function($itemQuery) use ($search) {
-                      $itemQuery->where('name', 'like', "%{$search}%")
-                               ->orWhere('sku', 'like', "%{$search}%");
+                  ->orWhereHas('transactionItems', function($itemQuery) use ($search) {
+                      // Name/SKU as sold, so items renamed or deleted later are still found
+                      $itemQuery->where('item_name', 'like', "%{$search}%")
+                               ->orWhere('item_sku', 'like', "%{$search}%");
                   });
             });
         }
@@ -49,7 +50,7 @@ class SaleController extends Controller
             $query->where('cashier_id', $user->id);
         }
 
-        $transactions = $query->orderBy('created_at', 'desc')->paginate(20);
+        $transactions = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
 
         // Get statistics
         $stats = $this->getSalesStatistics($startDate, $endDate, $user);
@@ -166,33 +167,10 @@ class SaleController extends Controller
     public function show($id)
     {
         $transaction = Transaction::with(['cashier', 'transactionItems.item.category'])
+            // Kasir may only see their own sales (same rule as the list)
+            ->when(auth()->user()->isKasir(), fn ($q) => $q->where('cashier_id', auth()->id()))
             ->findOrFail($id);
             
         return view('pages.sales.show', compact('transaction'));
-    }
-
-    public function create()
-    {
-        return redirect()->route('kasir.index');
-    }
-
-    public function store(Request $request)
-    {
-        return redirect()->route('kasir.index');
-    }
-
-    public function edit($id)
-    {
-        return redirect()->route('sales.index')->with('info', 'Please use the cashier interface to modify transactions.');
-    }
-
-    public function update(Request $request, $id)
-    {
-        return redirect()->route('sales.index')->with('info', 'Please use the cashier interface to modify transactions.');
-    }
-
-    public function destroy($id)
-    {
-        return redirect()->route('sales.index')->with('info', 'Please use the cashier interface to manage transactions.');
     }
 }

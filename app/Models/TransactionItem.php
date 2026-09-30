@@ -17,6 +17,7 @@ class TransactionItem extends Model
         'item_sku',
         'barcode_scanned',
         'unit_price',
+        'cost_price',
         'quantity',
         'discount_per_item',
         'subtotal',
@@ -24,6 +25,7 @@ class TransactionItem extends Model
 
     protected $casts = [
         'unit_price' => 'decimal:2',
+        'cost_price' => 'decimal:2',
         'discount_per_item' => 'decimal:2',
         'subtotal' => 'decimal:2',
         'quantity' => 'integer',

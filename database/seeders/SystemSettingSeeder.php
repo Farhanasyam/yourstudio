@@ -71,6 +71,26 @@ class SystemSettingSeeder extends Seeder
                 'is_public' => false
             ],
             
+            // Kasir Settings
+            [
+                'key' => 'max_discount_percent',
+                'value' => '100',
+                'type' => 'number',
+                'group' => 'kasir',
+                'label' => 'Maksimal Diskon Kasir (%)',
+                'description' => 'Diskon terbesar yang boleh diberikan kasir per transaksi, dalam persen dari subtotal. Admin tidak dibatasi. 0 = kasir tidak boleh memberi diskon.',
+                'is_public' => false
+            ],
+            [
+                'key' => 'require_cash_shift',
+                'value' => '0',
+                'type' => 'boolean',
+                'group' => 'kasir',
+                'label' => 'Wajib Buka Shift',
+                'description' => 'Kasir harus membuka shift (mengisi modal awal) sebelum bisa menyimpan transaksi. Transaksi offline tetap diterima.',
+                'is_public' => false
+            ],
+
             // Inventory Settings
             [
                 'key' => 'low_stock_threshold',
@@ -112,8 +132,11 @@ class SystemSettingSeeder extends Seeder
             ]
         ];
 
+        $settings = array_merge($settings, \App\Support\InvoiceSettings::rows());
+
+        // Some rows are also added by migrations; keep those instead of failing on the unique key
         foreach ($settings as $setting) {
-            \App\Models\SystemSetting::create($setting);
+            \App\Models\SystemSetting::firstOrCreate(['key' => $setting['key']], $setting);
         }
     }
 }

@@ -44,7 +44,7 @@ class SupplierController extends Controller
             $query->where('is_active', $request->is_active);
         }
         
-        $suppliers = $query->orderBy('name')->paginate(15);
+        $suppliers = $query->orderBy('name')->paginate(15)->withQueryString();
         
         if ($request->ajax()) {
             return response()->json([

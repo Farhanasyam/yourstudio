@@ -113,8 +113,11 @@ class SettingsReceiptAndCleanupTest extends TestCase
         $d = DB::table('notifications')->where('data', 'like', '%"item_id":' . $item3->id . ',%')->value('data');
         $this->check('sold out says "habis"', $d && str_contains($d, 'Stok Habis') && str_contains($d, 'habis'), (string) $d);
 
-        // setting off -> nothing
-        SystemSetting::where('key', 'enable_low_stock_notification')->update(['value' => '0']);
+        // setting off (through System Settings, which also clears the cached value) -> nothing
+        $settingsAdmin = User::where('role', 'admin')->where('approval_status', 'approved')->first();
+        $this->actingAs($settingsAdmin)->put('/settings', ['settings' => ['enable_low_stock_notification' => '0']]);
+        $this->check('low stock setting saved OFF', SystemSetting::where('key', 'enable_low_stock_notification')->value('value') === '0');
+        $this->actingAs($kasir);
         $item4 = Item::create(['name' => 'Palet Uji', 'sku' => 'NF-4', 'category_id' => DB::table('categories')->value('id'), 'purchase_price' => 1000, 'selling_price' => 5000, 'stock_quantity' => 6, 'minimum_stock' => 5, 'unit' => 'pcs', 'is_active' => true]);
         $r = $this->sell($kasir, $item4->id, 2);
         $this->check('setting OFF -> no notification, sale still OK', $r->json('success') === true && $this->lowStockCount($item4->id) === 0);

@@ -164,8 +164,8 @@
                                 </div>
                                 <div class="col-md-2">
                                     <div class="form-group">
-                                        <label class="form-control-label">Kode Transaksi</label>
-                                        <input type="text" class="form-control" name="search" placeholder="Cari kode..." value="{{ request('search') }}">
+                                        <label class="form-control-label">Cari</label>
+                                        <input type="text" class="form-control" name="search" placeholder="Kode, pelanggan, kasir, barang..." value="{{ request('search') }}">
                                     </div>
                                 </div>
                             </div>
@@ -214,6 +214,7 @@
                                             <div class="d-flex px-2 py-1">
                                                 <div class="d-flex flex-column justify-content-center">
                                                     <h6 class="mb-0 text-sm">{{ $transaction->transaction_code }}</h6>
+                                                    @if($transaction->customer_name)<span class="text-xs text-dark"><i class="fas fa-user text-xxs me-1"></i>{{ $transaction->customer_name }}</span>@endif
                                                     @if($transaction->is_offline)<span class="badge badge-sm bg-gradient-secondary mt-1">Offline</span>@endif
                                                     @if($transaction->needs_review)<span class="badge badge-sm bg-gradient-danger mt-1">Perlu dicek</span>@endif
                                                     @if($transaction->notes)
@@ -259,7 +260,7 @@
                                                 ];
                                             @endphp
                                             <span class="badge badge-sm {{ $statusColors[$transaction->status] ?? 'bg-gradient-secondary' }}">
-                                                {{ ucfirst($transaction->status) }}
+                                                {{ ['completed' => 'Selesai', 'pending' => 'Pending', 'cancelled' => 'Dibatalkan'][$transaction->status] ?? ucfirst($transaction->status) }}
                                             </span>
                                         </td>
                                         <td class="align-middle text-center">
@@ -270,7 +271,11 @@
                                             <a href="/kasir/receipt/{{ $transaction->id }}?copy=1" target="_blank" class="btn btn-sm btn-outline-primary" data-bs-toggle="tooltip" title="Cetak Ulang Struk (Copy)">
                                                 <i class="fas fa-print"></i>
                                             </a>
-                                            
+
+                                            <a href="{{ route('kasir.invoice', $transaction->id) }}" target="_blank" class="btn btn-sm btn-outline-dark" data-bs-toggle="tooltip" title="Cetak Invoice">
+                                                <i class="fas fa-file-invoice"></i>
+                                            </a>
+
                                             @if(auth()->user()->isSuperAdmin())
                                             <button type="button" class="btn btn-sm btn-outline-danger delete-transaction" data-transaction-id="{{ $transaction->id }}" data-transaction-code="{{ $transaction->transaction_code }}" data-bs-toggle="tooltip" title="Hapus Transaksi">
                                                 <i class="fas fa-trash"></i>

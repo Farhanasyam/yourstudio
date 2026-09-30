@@ -45,7 +45,8 @@
                                         <select class="form-select" name="{{ $filter['name'] }}" id="{{ $filter['name'] }}" style="height: 38px; line-height: 1;">
                                             <option value="">All {{ $filter['label'] }}</option>
                                             @foreach($filter['options'] as $value => $label)
-                                                <option value="{{ $value }}" {{ request($filter['name']) == $value ? 'selected' : '' }}>
+                                                {{-- Compare as strings: option key '0' becomes int 0, and null == 0 would preselect it --}}
+                                                <option value="{{ $value }}" {{ request()->filled($filter['name']) && (string) request($filter['name']) === (string) $value ? 'selected' : '' }}>
                                                     {{ $label }}
                                                 </option>
                                             @endforeach
@@ -90,134 +91,91 @@
 document.addEventListener('DOMContentLoaded', function() {
     const searchForm = document.getElementById('searchForm');
     const tableContainer = document.getElementById('tableContainer');
-    const paginationContainer = document.getElementById('itemsPaginationFooter') || document.querySelector('.card-footer');
-    
-    // Auto-submit form when filters change
-    const filterInputs = document.querySelectorAll('#searchForm select, #searchForm input[type="date"], #searchForm input[type="number"]');
+
+    // Pages without an AJAX table (Sales, Barcodes, Stock Adjustments...) just reload with the new query
+    const useAjax = !!tableContainer;
+
+    const filterInputs = searchForm.querySelectorAll('select, input[type="date"], input[type="number"]');
     filterInputs.forEach(input => {
         input.addEventListener('change', function() {
-            submitFormAjax();
+            if (useAjax) {
+                load(buildUrl());
+            } else {
+                searchForm.submit();
+            }
         });
     });
-    
-    // Handle form submission
+
+    if (!useAjax) return;
+
     searchForm.addEventListener('submit', function(e) {
         e.preventDefault();
-        submitFormAjax();
+        load(buildUrl());
     });
-    
-    function submitFormAjax() {
-        const formData = new FormData(searchForm);
-        const queryString = new URLSearchParams(formData).toString();
-        const url = searchForm.action + '?' + queryString;
-        
-        // Show loading state
-        if (tableContainer) {
-            tableContainer.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x text-primary"></i><p class="mt-2">Loading...</p></div>';
-        }
-        
-        fetch(url, {
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        })
-        .then(function(response) {
-            var contentType = response.headers.get('Content-Type') || '';
-            if (contentType.indexOf('application/json') !== -1) {
-                return response.json();
-            }
-            return response.text();
-        })
-        .then(function(data) {
-            var paginationContainer = document.getElementById('itemsPaginationFooter') || document.querySelector('.card .card-footer');
-            if (typeof data === 'object' && data !== null && data.html !== undefined) {
-                if (tableContainer) tableContainer.innerHTML = data.html;
-                if (paginationContainer && data.pagination !== undefined) paginationContainer.innerHTML = data.pagination;
-            } else {
-                var html = typeof data === 'string' ? data : '';
-                var parser = new DOMParser();
-                var doc = parser.parseFromString(html, 'text/html');
-                var newTableContainer = doc.getElementById('tableContainer');
-                if (newTableContainer && tableContainer) {
-                    tableContainer.innerHTML = newTableContainer.innerHTML;
-                }
-                var newPagination = doc.getElementById('itemsPaginationFooter') || doc.querySelector('.card-footer');
-                if (newPagination && paginationContainer) {
-                    paginationContainer.innerHTML = newPagination.innerHTML;
-                } else if (newPagination && tableContainer) {
-                    var card = tableContainer.closest('.card');
-                    if (card) {
-                        var footer = document.getElementById('itemsPaginationFooter');
-                        if (!footer) {
-                            footer = document.createElement('div');
-                            footer.className = 'card-footer';
-                            footer.id = 'itemsPaginationFooter';
-                            card.appendChild(footer);
-                        }
-                        footer.innerHTML = newPagination.innerHTML;
-                    }
-                }
-            }
-            window.history.pushState({}, '', url);
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            if (tableContainer) {
-                tableContainer.innerHTML = '<div class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle fa-2x"></i><p class="mt-2">Error loading data</p></div>';
-            }
-        });
-    }
-    
-    // Handle pagination clicks
+
+    // Pagination links carry the current filters (withQueryString on the server)
     document.addEventListener('click', function(e) {
-        if (e.target.matches('.pagination a')) {
-            e.preventDefault();
-            const url = e.target.href;
-            
-            // Show loading state
-            if (tableContainer) {
-                tableContainer.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x text-primary"></i><p class="mt-2">Loading...</p></div>';
-            }
-            
-            fetch(url, {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
+        const link = e.target.closest('.pagination a');
+        if (!link || !link.href) return;
+        e.preventDefault();
+        load(link.href);
+    });
+
+    function buildUrl() {
+        const params = new URLSearchParams();
+        new FormData(searchForm).forEach(function(value, key) {
+            if (String(value).trim() !== '') params.append(key, value);
+        });
+        const query = params.toString();
+        return searchForm.action + (query ? '?' + query : '');
+    }
+
+    function paginationContainer() {
+        let el = document.getElementById('paginationContainer') || document.getElementById('itemsPaginationFooter');
+        if (!el) {
+            el = document.createElement('div');
+            el.className = 'card-footer d-flex justify-content-center';
+            el.id = 'paginationContainer';
+            tableContainer.insertAdjacentElement('afterend', el);
+        }
+        return el;
+    }
+
+    function load(url) {
+        tableContainer.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x text-primary"></i><p class="mt-2">Loading...</p></div>';
+
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
             .then(function(response) {
-                var contentType = response.headers.get('Content-Type') || '';
-                if (contentType.indexOf('application/json') !== -1) {
-                    return response.json();
-                }
-                return response.text();
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const contentType = response.headers.get('Content-Type') || '';
+                return contentType.indexOf('application/json') !== -1 ? response.json() : response.text();
             })
             .then(function(data) {
-                var paginationEl = document.getElementById('itemsPaginationFooter') || document.querySelector('.card .card-footer');
-                if (typeof data === 'object' && data !== null && data.html !== undefined) {
-                    if (tableContainer) tableContainer.innerHTML = data.html;
-                    if (paginationEl && data.pagination !== undefined) paginationEl.innerHTML = data.pagination;
+                let tableHtml = '';
+                let paginationHtml = '';
+                if (data && typeof data === 'object') {
+                    tableHtml = data.html || '';
+                    paginationHtml = data.pagination || '';
                 } else {
-                    var html = typeof data === 'string' ? data : '';
-                    var parser = new DOMParser();
-                    var doc = parser.parseFromString(html, 'text/html');
-                    var newTableContainer = doc.getElementById('tableContainer');
-                    if (newTableContainer && tableContainer) {
-                        tableContainer.innerHTML = newTableContainer.innerHTML;
-                    }
-                    var newPagination = doc.getElementById('itemsPaginationFooter') || doc.querySelector('.card-footer');
-                    if (newPagination && paginationEl) {
-                        paginationEl.innerHTML = newPagination.innerHTML;
-                    }
+                    const doc = new DOMParser().parseFromString(String(data), 'text/html');
+                    const newTable = doc.getElementById('tableContainer');
+                    const newPagination = doc.getElementById('paginationContainer') || doc.getElementById('itemsPaginationFooter');
+                    tableHtml = newTable ? newTable.innerHTML : '';
+                    paginationHtml = newPagination ? newPagination.innerHTML : '';
                 }
+                tableContainer.innerHTML = tableHtml;
+                paginationContainer().innerHTML = paginationHtml;
                 window.history.pushState({}, '', url);
             })
-            .catch(error => {
-                console.error('Error:', error);
-                if (tableContainer) {
-                    tableContainer.innerHTML = '<div class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle fa-2x"></i><p class="mt-2">Error loading data</p></div>';
-                }
+            .catch(function(error) {
+                console.error('Search error:', error);
+                tableContainer.innerHTML = '<div class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle fa-2x"></i><p class="mt-2">Gagal memuat data. <a href="' + url + '">Muat ulang</a></p></div>';
             });
-        }
+    }
+
+    // Back/forward after an AJAX search: show the matching results
+    window.addEventListener('popstate', function() {
+        window.location.reload();
     });
 });
 </script>

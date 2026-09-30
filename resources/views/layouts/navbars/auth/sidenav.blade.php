@@ -19,6 +19,14 @@
                     <span class="nav-link-text ms-1">Dashboard</span>
                 </a>
             </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('guide.*') ? 'active' : '' }}" href="{{ route('guide.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-book-open text-success text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Panduan</span>
+                </a>
+            </li>
             
             @if(auth()->user()->canManageItems())
             <li class="nav-item mt-2 d-flex align-items-center">
@@ -72,6 +80,15 @@
                     <span class="nav-link-text ms-1">Stock Adjustment</span>
                 </a>
             </li>
+
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('stock-card.*') ? 'active' : '' }}" href="{{ route('stock-card.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-clipboard-list text-info text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Kartu Stok</span>
+                </a>
+            </li>
             @endif
             
             <li class="nav-item mt-2 d-flex align-items-center">
@@ -89,7 +106,16 @@
                     <span class="nav-link-text ms-1">Cashier</span>
                 </a>
             </li>
-            
+
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('shifts.*') ? 'active' : '' }}" href="{{ route('shifts.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-user-clock text-warning text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Shift Kasir</span>
+                </a>
+            </li>
+
             <li class="nav-item">
                 <a class="nav-link {{ request()->is('transaction-history*') ? 'active' : '' }}" href="/transaction-history">
                     <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
@@ -158,6 +184,22 @@
                         <i class="ni ni-bullet-list-67 text-dark text-sm opacity-10"></i>
                     </div>
                     <span class="nav-link-text ms-1">User Management</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('invoice-settings.*') ? 'active' : '' }}" href="{{ route('invoice-settings.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-file-invoice text-primary text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Pengaturan Invoice</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}" href="{{ route('audit-logs.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-user-shield text-danger text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Audit Log</span>
                 </a>
             </li>
             @endif

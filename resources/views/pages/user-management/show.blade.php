@@ -215,7 +215,7 @@
                                             <div class="col-md-3 col-6">
                                                 <div class="text-center">
                                                     <i class="ni ni-money-coins text-success text-lg"></i>
-                                                    <h4 class="font-weight-bolder">{{ $user->sales->count() }}</h4>
+                                                    <h4 class="font-weight-bolder">{{ $user->transactions()->where('status', 'completed')->count() }}</h4>
                                                     <p class="text-sm">Penjualan</p>
                                                 </div>
                                             </div>

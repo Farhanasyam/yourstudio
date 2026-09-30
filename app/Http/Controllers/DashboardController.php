@@ -54,24 +54,28 @@ class DashboardController extends Controller
             ->limit(10)
             ->get();
             
+        // Sales figures use the sale time (transaction_date) and completed sales only, like the Sales page.
+        // created_at would put offline sales on the day they were synced.
+        $completed = fn () => Transaction::where('status', 'completed');
+
         // Get sales statistics for the current month
-        $currentMonthSales = Transaction::whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
+        $currentMonthSales = $completed()
+            ->whereBetween('transaction_date', [now()->startOfMonth(), now()->endOfMonth()])
             ->sum('total_amount');
-            
+
         // Get total sales
-        $totalSales = Transaction::sum('total_amount');
-        
+        $totalSales = $completed()->sum('total_amount');
+
         // Get daily sales for the last 7 days
-        $dailySales = Transaction::select(DB::raw('DATE(created_at) as date'), DB::raw('SUM(total_amount) as total'))
-            ->where('created_at', '>=', now()->subDays(7))
+        $dailySales = $completed()->select(DB::raw('DATE(transaction_date) as date'), DB::raw('SUM(total_amount) as total'))
+            ->where('transaction_date', '>=', now()->subDays(7))
             ->groupBy('date')
             ->orderBy('date')
             ->get();
-            
+
         // Get yesterday vs today sales comparison
-        $todaySales = Transaction::whereDate('created_at', today())->sum('total_amount');
-        $yesterdaySales = Transaction::whereDate('created_at', today()->subDay())->sum('total_amount');
+        $todaySales = $completed()->whereBetween('transaction_date', [today(), today()->endOfDay()])->sum('total_amount');
+        $yesterdaySales = $completed()->whereBetween('transaction_date', [today()->subDay(), today()->subDay()->endOfDay()])->sum('total_amount');
         $salesGrowth = $yesterdaySales > 0 ? (($todaySales - $yesterdaySales) / $yesterdaySales) * 100 : 0;
         
         // Get items by category for chart

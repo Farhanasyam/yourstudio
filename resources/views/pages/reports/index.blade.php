@@ -84,6 +84,63 @@
         </div>
     </div>
 
+    <!-- Sales report for one day / month / year, in one click -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card mb-4">
+                <div class="card-header pb-0">
+                    <h6 class="mb-0">Laporan Penjualan Cepat</h6>
+                    <p class="text-sm text-secondary mb-0">Pilih periode lalu klik buat, laporan resmi siap dicetak atau disimpan sebagai PDF.</p>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        @php
+                            $quick = [
+                                ['type' => 'daily_sales', 'title' => 'Harian', 'desc' => 'Rincian setiap transaksi dalam satu hari', 'icon' => 'ni ni-calendar-grid-58', 'color' => 'primary',
+                                 'field' => 'period_date', 'input' => 'date', 'value' => now()->format('Y-m-d'), 'max' => now()->format('Y-m-d')],
+                                ['type' => 'monthly_sales', 'title' => 'Bulanan', 'desc' => 'Rekap per tanggal dalam satu bulan', 'icon' => 'ni ni-chart-bar-32', 'color' => 'success',
+                                 'field' => 'period_month', 'input' => 'month', 'value' => now()->format('Y-m'), 'max' => now()->format('Y-m')],
+                                ['type' => 'yearly_sales', 'title' => 'Tahunan', 'desc' => 'Rekap per bulan dalam satu tahun', 'icon' => 'ni ni-trophy', 'color' => 'warning',
+                                 'field' => 'period_year', 'input' => 'year', 'value' => now()->format('Y'), 'max' => now()->format('Y')],
+                            ];
+                        @endphp
+                        @foreach($quick as $q)
+                        <div class="col-lg-4 mb-3">
+                            <form action="{{ route('reports.store') }}" method="POST" class="border rounded-3 p-3 h-100 d-flex flex-column quick-report-form">
+                                @csrf
+                                <input type="hidden" name="type" value="{{ $q['type'] }}">
+                                <div class="d-flex align-items-center mb-3">
+                                    <div class="icon icon-shape bg-gradient-{{ $q['color'] }} shadow-{{ $q['color'] }} text-center rounded-circle me-3">
+                                        <i class="{{ $q['icon'] }} text-lg opacity-10" aria-hidden="true"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="mb-0">Laporan {{ $q['title'] }}</h6>
+                                        <p class="text-xs text-secondary mb-0">{{ $q['desc'] }}</p>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2 mt-auto">
+                                    @if($q['input'] === 'year')
+                                    <select name="period_year" class="form-control form-control-sm" aria-label="Tahun">
+                                        @for($y = (int) $q['max']; $y >= (int) $q['max'] - 5; $y--)
+                                        <option value="{{ $y }}">{{ $y }}</option>
+                                        @endfor
+                                    </select>
+                                    @else
+                                    <input type="{{ $q['input'] }}" name="{{ $q['field'] }}" value="{{ $q['value'] }}" max="{{ $q['max'] }}" class="form-control form-control-sm" required aria-label="Periode">
+                                    @endif
+                                    <button type="submit" class="btn btn-{{ $q['color'] }} btn-sm mb-0 text-nowrap">
+                                        <i class="fas fa-file-alt"></i> Buat
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Quick Actions -->
     <div class="row">
         <div class="col-12">
@@ -113,6 +170,9 @@
                                                 @break
                                             @case('monthly_sales')
                                                 <i class="ni ni-chart-bar-32 text-lg opacity-10"></i>
+                                                @break
+                                            @case('yearly_sales')
+                                                <i class="ni ni-trophy text-lg opacity-10"></i>
                                                 @break
                                             @case('stock_report')
                                                 <i class="ni ni-box-2 text-lg opacity-10"></i>
@@ -144,6 +204,9 @@
                                                 @break
                                             @case('monthly_sales')
                                                 Laporan penjualan bulanan
+                                                @break
+                                            @case('yearly_sales')
+                                                Laporan penjualan tahunan
                                                 @break
                                             @case('stock_report')
                                                 Laporan stok barang
@@ -220,7 +283,7 @@
                                                         {{ \Carbon\Carbon::parse($report->data['period']['start_date'])->format('d M Y') }} - 
                                                         {{ \Carbon\Carbon::parse($report->data['period']['end_date'])->format('d M Y') }}
                                                     @else
-                                                        {{ $report->type }}
+                                                        {{ $report->data['period']['label'] ?? 'Posisi stok saat dibuat' }}
                                                     @endif
                                                 </p>
                                             </div>

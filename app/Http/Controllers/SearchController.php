@@ -25,15 +25,19 @@ class SearchController extends Controller
         }
         
         $results = [];
+
+        // Items, categories, suppliers and stock in pages are for admins only; don't link kasir to them
+        $isAdmin = !auth()->user()->isKasir();
         
         // Search in items
-        if ($type === 'all' || $type === 'items') {
+        if ($isAdmin && ($type === 'all' || $type === 'items')) {
             $items = Item::with(['category', 'supplier'])
                 ->where(function($q) use ($query) {
                     $q->where('name', 'like', "%{$query}%")
                       ->orWhere('sku', 'like', "%{$query}%")
                       ->orWhere('barcode', 'like', "%{$query}%")
-                      ->orWhere('description', 'like', "%{$query}%");
+                      ->orWhere('description', 'like', "%{$query}%")
+                      ->orWhereHas('allBarcodes', fn ($b) => $b->where('barcode_value', 'like', "%{$query}%"));
                 })
                 ->limit(5)
                 ->get();
@@ -53,7 +57,7 @@ class SearchController extends Controller
         }
         
         // Search in categories
-        if ($type === 'all' || $type === 'categories') {
+        if ($isAdmin && ($type === 'all' || $type === 'categories')) {
             $categories = Category::withCount('items')
                 ->where(function($q) use ($query) {
                     $q->where('name', 'like', "%{$query}%")
@@ -78,7 +82,7 @@ class SearchController extends Controller
         }
         
         // Search in suppliers
-        if ($type === 'all' || $type === 'suppliers') {
+        if ($isAdmin && ($type === 'all' || $type === 'suppliers')) {
             $suppliers = Supplier::withCount('items')
                 ->where(function($q) use ($query) {
                     $q->where('name', 'like', "%{$query}%")
@@ -106,7 +110,11 @@ class SearchController extends Controller
         // Search in transactions
         if ($type === 'all' || $type === 'transactions') {
             $transactions = Transaction::with(['cashier'])
-                ->where('transaction_code', 'like', "%{$query}%")
+                ->where(function ($q) use ($query) {
+                    $q->where('transaction_code', 'like', "%{$query}%")
+                      ->orWhereHas('cashier', fn ($c) => $c->where('name', 'like', "%{$query}%"));
+                })
+                ->latest('transaction_date')
                 // Kasir may only see their own transactions (same rule as Transaction History)
                 ->when(auth()->user()->isKasir(), fn ($q) => $q->where('cashier_id', auth()->id()))
                 ->limit(5)
@@ -126,6 +134,31 @@ class SearchController extends Controller
             }
         }
         
+        // Search in stock in
+        if ($isAdmin && ($type === 'all' || $type === 'stock-in')) {
+            $stockIns = StockIn::with('supplier')
+                ->where(function($q) use ($query) {
+                    $q->where('transaction_code', 'like', "%{$query}%")
+                      ->orWhereHas('supplier', fn ($s) => $s->where('name', 'like', "%{$query}%"));
+                })
+                ->latest('transaction_date')
+                ->limit(5)
+                ->get();
+
+            foreach ($stockIns as $stockIn) {
+                $results[] = [
+                    'type' => 'stock-in',
+                    'id' => $stockIn->id,
+                    'title' => $stockIn->transaction_code,
+                    'subtitle' => $stockIn->supplier->name ?? '-',
+                    'description' => 'Rp ' . number_format($stockIn->total_amount, 0, ',', '.'),
+                    'url' => route('stock-in.show', $stockIn),
+                    'icon' => 'fas fa-truck-loading',
+                    'color' => 'bg-gradient-dark'
+                ];
+            }
+        }
+
         // Search in barcodes
         if ($type === 'all' || $type === 'barcodes') {
             $barcodes = Barcode::with(['item'])

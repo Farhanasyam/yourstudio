@@ -31,6 +31,10 @@ use App\Http\Controllers\KasirController;
 use App\Http\Controllers\TransactionHistoryController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\InvoiceSettingController;
+use App\Http\Controllers\StockCardController;
+use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\CashShiftController;
 
             
 
@@ -43,6 +47,8 @@ Route::get('/', function () {return redirect('/dashboard');})->middleware('auth'
 
 // Routes for all approved users (Basic authenticated routes)
 Route::group(['middleware' => ['auth', 'approved', 'prevent.back']], function () {
+	// User guide: how to use each feature, filtered by the user's role
+	Route::view('/panduan', 'pages.guide.index')->name('guide.index');
 	Route::get('/profile', [UserProfileController::class, 'show'])->name('profile');
 	Route::post('/profile', [UserProfileController::class, 'update'])->name('profile.update');
 	Route::post('logout', [LoginController::class, 'logout'])->name('logout');
@@ -62,6 +68,13 @@ Route::group(['middleware' => ['auth', 'superadmin', 'prevent.back']], function 
 	Route::post('/reports', [ReportController::class, 'store'])->name('reports.store');
 	Route::get('/reports/{report}', [ReportController::class, 'show'])->name('reports.show');
 	Route::delete('/reports/{report}', [ReportController::class, 'destroy'])->name('reports.destroy');
+
+	// Invoice texts
+	Route::get('/invoice-settings', [InvoiceSettingController::class, 'index'])->name('invoice-settings.index');
+	Route::put('/invoice-settings', [InvoiceSettingController::class, 'update'])->name('invoice-settings.update');
+
+	// Audit log (read only)
+	Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
 });
 
 // Routes for Admin and Super Admin (Inventory Management)
@@ -81,7 +94,7 @@ Route::group(['middleware' => ['auth', 'approved', 'admin', 'prevent.back']], fu
 	Route::post('/items', [ItemController::class, 'store'])->name('items.store');
 	Route::get('/items/import', [ItemController::class, 'showImport'])->name('items.import.show');
 	Route::post('/items/import', [ItemController::class, 'import'])->name('items.import');
-	Route::get('/items/{item}/print-barcode', [BarcodeController::class, 'printSelect'])->name('barcodes.print-select');
+	Route::get('/items/{item}/print-barcode', [BarcodeController::class, 'legacyItemPrint'])->name('barcodes.print-select');
 
 	Route::get('/items/{item}', [ItemController::class, 'show'])->name('items.show');
 	Route::get('/items/{item}/edit', [ItemController::class, 'edit'])->name('items.edit');
@@ -115,39 +128,31 @@ Route::group(['middleware' => ['auth', 'approved', 'admin', 'prevent.back']], fu
 	Route::put('/stock-adjustments/{stockAdjustment}', [StockAdjustmentController::class, 'update'])->name('stock-adjustments.update');
 	Route::delete('/stock-adjustments/{stockAdjustment}', [StockAdjustmentController::class, 'destroy'])->name('stock-adjustments.destroy');
 	
+	// Kartu stok: every stock movement, or one item's card with ?item_id=
+	Route::get('/stock-card', [StockCardController::class, 'index'])->name('stock-card.index');
+
 	// Barcode Management Routes (Admin and Super Admin only)
-	Route::get('/barcodes/create', [BarcodeController::class, 'create'])->name('barcodes.create');
-	Route::post('/barcodes', [BarcodeController::class, 'store'])->name('barcodes.store');
-	Route::post('/barcodes/generate-all-types', [BarcodeController::class, 'generateAllTypes'])->name('barcodes.generate-all-types');
-	Route::post('/barcodes/bulk-generate-all-types', [BarcodeController::class, 'bulkGenerateAllTypes'])->name('barcodes.bulk-generate-all-types');
-	Route::get('/barcodes/bulk-generate', [BarcodeController::class, 'bulkGenerateForm'])->name('barcodes.bulk-generate-form');
-	Route::post('/barcodes/bulk-generate', [BarcodeController::class, 'bulkGenerate'])->name('barcodes.bulk-generate');
-	Route::get('/barcodes/generation-stats', [BarcodeController::class, 'getGenerationStats'])
-    ->middleware(['auth', 'approved'])
-    ->name('barcodes.generation-stats');
-	Route::get('/barcodes/{barcode}/edit', [BarcodeController::class, 'edit'])->name('barcodes.edit');
-	Route::put('/barcodes/{barcode}', [BarcodeController::class, 'update'])->name('barcodes.update');
+	Route::post('/barcodes/generate', [BarcodeController::class, 'generate'])->name('barcodes.generate');
+	Route::post('/barcodes/assign', [BarcodeController::class, 'assign'])->name('barcodes.assign');
 	Route::delete('/barcodes/{barcode}', [BarcodeController::class, 'destroy'])->name('barcodes.destroy');
-	Route::get('/barcodes/{barcode}/generate', [BarcodeController::class, 'generate'])->name('barcodes.generate');
-	Route::post('/barcodes/generate-ajax', [BarcodeController::class, 'generateAjax'])->name('barcodes.generate-ajax');
+	// Old pages (create / bulk generate / edit) now live on the Barcode page
+	Route::get('/barcodes/create', [BarcodeController::class, 'legacyIndex'])->name('barcodes.create');
+	Route::get('/barcodes/bulk-generate', [BarcodeController::class, 'legacyIndex'])->name('barcodes.bulk-generate-form');
+	Route::get('/barcodes/{barcode}/edit', [BarcodeController::class, 'legacyShow'])->name('barcodes.edit');
 });
 
 // Routes for Kasir, Admin, and Super Admin (Sales and Barcode viewing)
 Route::group(['middleware' => ['auth', 'approved', 'prevent.back']], function () {
 	// Sales CRUD Routes
 	Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
-	Route::get('/sales/create', [SaleController::class, 'create'])->name('sales.create');
-	Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');
 	Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
-	Route::get('/sales/{sale}/edit', [SaleController::class, 'edit'])->name('sales.edit');
-	Route::put('/sales/{sale}', [SaleController::class, 'update'])->name('sales.update');
-	Route::delete('/sales/{sale}', [SaleController::class, 'destroy'])->name('sales.destroy');
 	
 	// Barcode Routes (View and Search for all)
 	Route::get('/barcodes', [BarcodeController::class, 'index'])->name('barcodes.index');
 	Route::post('/barcodes/search', [BarcodeController::class, 'search'])->name('barcodes.search');
-	Route::get('/barcodes/{barcode}', [BarcodeController::class, 'show'])->name('barcodes.show');
-	Route::get('/barcodes/{barcode}/print', [BarcodeController::class, 'print'])->name('barcodes.print');
+	Route::get('/barcodes/labels', [BarcodeController::class, 'labels'])->name('barcodes.labels');
+	Route::get('/barcodes/{barcode}', [BarcodeController::class, 'legacyShow'])->name('barcodes.show');
+	Route::get('/barcodes/{barcode}/print', [BarcodeController::class, 'legacyBarcodePrint'])->name('barcodes.print');
 	
 	// Kasir Routes
 	Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
@@ -155,7 +160,15 @@ Route::group(['middleware' => ['auth', 'approved', 'prevent.back']], function ()
 	Route::get('/kasir/catalog', [KasirController::class, 'catalog'])->name('kasir.catalog');
 	Route::post('/kasir/transaction', [KasirController::class, 'store'])->name('kasir.store');
 	Route::get('/kasir/receipt/{transaction}', [KasirController::class, 'receipt'])->name('kasir.receipt');
+	Route::get('/kasir/invoice/{transaction}', [KasirController::class, 'invoice'])->name('kasir.invoice');
+	Route::post('/kasir/invoice/{transaction}/payment', [KasirController::class, 'updateInvoicePayment'])->name('kasir.invoice.payment');
 	
+	// Cashier shifts (a kasir sees only their own)
+	Route::get('/shifts', [CashShiftController::class, 'index'])->name('shifts.index');
+	Route::post('/shifts', [CashShiftController::class, 'store'])->name('shifts.store');
+	Route::get('/shifts/{shift}', [CashShiftController::class, 'show'])->name('shifts.show');
+	Route::post('/shifts/{shift}/close', [CashShiftController::class, 'close'])->name('shifts.close');
+
 	// Transaction History Routes
 	Route::get('/transaction-history', [TransactionHistoryController::class, 'index'])->name('transaction-history.index');
 	Route::get('/transaction-history/{transaction}', [TransactionHistoryController::class, 'show'])->name('transaction-history.show');
@@ -181,6 +194,9 @@ Route::group(['middleware' => ['auth', 'approved']], function () {
 
 // System Settings routes (Admin and Super Admin only)
 Route::group(['middleware' => ['auth', 'approved', 'admin']], function () {
+    // Cancel a sale and return its items to stock
+    Route::post('/transaction-history/{transaction}/cancel', [TransactionHistoryController::class, 'cancel'])->name('transaction-history.cancel');
+
     Route::get('/settings', [SystemSettingController::class, 'index'])->name('settings.index');
     Route::put('/settings', [SystemSettingController::class, 'update'])->name('settings.update');
     Route::get('/settings/{key}', [SystemSettingController::class, 'getValue'])->name('settings.get');

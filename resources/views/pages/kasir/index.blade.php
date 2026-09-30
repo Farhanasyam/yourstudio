@@ -2,7 +2,8 @@
 
 @section('content')
     @include('layouts.navbars.auth.topnav', ['title' => 'Kasir'])
-    
+    @include('components.alert')
+
     <div class="container-fluid py-4">
         <!-- Barcode Scanner Section -->
         <div class="row">
@@ -15,13 +16,19 @@
                                     <i class="fas fa-barcode text-lg opacity-10" aria-hidden="true"></i>
                                 </div>
                             </div>
-                            <div class="col">
+                            <div class="col position-relative">
                                 <input type="text"
                                        id="barcodeInput"
                                        class="form-control form-control-lg"
-                                       placeholder="Scan barcode produk..."
+                                       placeholder="Scan barcode atau ketik nama barang / SKU..."
                                        autocomplete="off"
+                                       role="combobox"
+                                       aria-autocomplete="list"
+                                       aria-controls="itemSuggestions"
+                                       aria-expanded="false"
                                        autofocus>
+                                {{-- Name/SKU suggestions from the local catalog (works offline) --}}
+                                <div id="itemSuggestions" class="item-suggestions d-none" role="listbox"></div>
                             </div>
                         </div>
                         {{-- Connection / offline queue status (filled by the script below) --}}
@@ -35,6 +42,15 @@
                             <span class="badge bg-gradient-danger d-none" id="failedBadge" role="button" onclick="showFailedSales()">
                                 <i class="fas fa-exclamation-triangle me-1"></i><span id="failedText">0 gagal sinkron</span>
                             </span>
+                            @if($openShift)
+                                <a href="{{ route('shifts.show', $openShift) }}" class="badge bg-gradient-info text-white" title="Lihat / tutup shift">
+                                    <i class="fas fa-user-clock me-1"></i>Shift sejak {{ $openShift->opened_at->format('H:i') }}
+                                </a>
+                            @else
+                                <a href="{{ route('shifts.index') }}" class="badge bg-gradient-{{ $requireShift ? 'danger' : 'secondary' }} text-white">
+                                    <i class="fas fa-user-clock me-1"></i>Belum buka shift{{ $requireShift ? ' (wajib)' : '' }}
+                                </a>
+                            @endif
                             <span class="text-secondary" id="catalogText">Memuat data barang...</span>
                             <button type="button" class="btn btn-link btn-sm text-primary p-0 mb-0 ms-auto" id="syncButton" onclick="manualSync()">
                                 <i class="fas fa-sync-alt me-1"></i>Sinkron
@@ -85,9 +101,34 @@
             <div class="col-lg-4">
                 <div class="card">
                     <div class="card-body">
-                        <div class="d-flex justify-content-between mb-4">
+                        <div class="d-flex justify-content-between text-sm mb-1">
+                            <span>Subtotal</span>
+                            <span id="subtotalAmount">Rp 0</span>
+                        </div>
+
+                        <!-- Discount for the whole sale, in Rp or % -->
+                        <div class="form-group mb-2">
+                            <label class="form-control-label d-flex justify-content-between mb-1">
+                                <span>Diskon</span>
+                                <span class="text-danger text-sm" id="discountValue"></span>
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="discountInput" placeholder="0" min="0" step="1" inputmode="numeric">
+                                <select class="form-select" id="discountType" style="max-width: 90px;">
+                                    <option value="amount">Rp</option>
+                                    <option value="percent">%</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-3 pt-2 border-top">
                             <h6 class="mb-0">Total Pembayaran</h6>
                             <h3 class="text-success mb-0" id="totalAmount">Rp 0</h3>
+                        </div>
+
+                        <div class="form-group mb-3">
+                            <label class="form-control-label" for="customerName">Nama Pelanggan <span class="text-muted text-xs">(opsional)</span></label>
+                            <input type="text" class="form-control" id="customerName" maxlength="100" autocomplete="off" placeholder="Untuk struk & invoice">
                         </div>
 
                         <!-- Payment Method -->
@@ -96,6 +137,7 @@
                             <select class="form-select" id="paymentMethod">
                                 <option value="cash">Tunai</option>
                                 <option value="card">Kartu Debit/Kredit</option>
+                                <option value="transfer">Transfer Bank</option>
                                 <option value="qris">QRIS</option>
                             </select>
                         </div>
@@ -155,7 +197,7 @@
                                         <i class="fas fa-info-circle"></i>
                                     </div>
                                     <div class="ms-3">
-                                        <span class="text-sm">Silakan ikuti instruksi pembayaran pada mesin EDC atau scan QRIS yang tersedia</span>
+                                        <span class="text-sm">Pastikan pembayaran sudah diterima (mesin EDC, QRIS, atau mutasi rekening untuk transfer) sebelum memproses.</span>
                                     </div>
                                 </div>
                             </div>
@@ -175,54 +217,39 @@
             </div>
         </div>
     </div>
-
-    <!-- Success Modal -->
-    <div class="modal fade" id="successModal" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" role="document">
-            <div class="modal-content">
-                <div class="modal-header bg-success">
-                    <h5 class="modal-title text-white">
-                        <i class="fas fa-check-circle me-2"></i>Transaksi Berhasil
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body text-center py-4">
-                    <h2 class="text-gradient text-success mb-4" id="modalTotalAmount">Rp 0</h2>
-                    <div class="row justify-content-center">
-                        <div class="col-8">
-                            <div class="table-responsive">
-                                <table class="table table-sm">
-                                    <tr>
-                                        <td class="text-sm text-start">No. Transaksi</td>
-                                        <td class="text-sm text-end" id="modalTransactionCode">-</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="text-sm text-start">Bayar</td>
-                                        <td class="text-sm text-end" id="modalPaidAmount">-</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="text-sm text-start">Kembalian</td>
-                                        <td class="text-sm text-end" id="modalChangeAmount">-</td>
-                                    </tr>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-primary" onclick="printReceipt()">
-                        <i class="fas fa-print me-2"></i>Cetak Struk
-                    </button>
-                    <button type="button" class="btn btn-success" onclick="newTransaction()">
-                        <i class="fas fa-plus me-2"></i>Transaksi Baru
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
 @endsection
 
 @push('scripts')
+<style>
+    .item-suggestions {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: calc(100% + 4px);
+        z-index: 1050;
+        background: #fff;
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, .12);
+        max-height: 340px;
+        overflow-y: auto;
+    }
+    .item-suggestion {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        cursor: pointer;
+        border-bottom: 1px solid #f1f3f5;
+    }
+    .item-suggestion:last-child { border-bottom: 0; }
+    .item-suggestion.active, .item-suggestion:hover { background: #f6f0e9; }
+    .item-suggestion.disabled { opacity: .5; cursor: not-allowed; }
+    .item-suggestion mark { padding: 0; background: #ffe8a3; }
+    .item-suggestion .meta { font-size: 12px; color: #8392ab; }
+    .item-suggestion .price { font-weight: 700; white-space: nowrap; text-align: right; }
+</style>
 <script>
 // Cart management: keyed by item id, so one item scanned via different barcodes stays one line
 let cart = {};
@@ -230,14 +257,19 @@ let cart = {};
 // Local item catalog (from /kasir/catalog, kept in the browser by kasir-offline.js):
 // scanning looks items up here, so it is instant and works without a connection.
 let catalogByCode = {};
+let catalogItems = [];
 let catalogSettings = {};
 let cashierName = @json(auth()->user()->name);
 
 function indexCatalog(catalog) {
     catalogByCode = {};
+    catalogItems = [];
     if (!catalog || !catalog.items) return;
     catalog.items.forEach(function (item) {
         (item.codes || []).forEach(function (code) { catalogByCode[String(code)] = item; });
+        // Lowercased name + SKU, searched when the cashier types instead of scanning
+        item._search = (String(item.name || '') + ' ' + String(item.sku || '')).toLowerCase();
+        catalogItems.push(item);
     });
     catalogSettings = catalog.settings || {};
     if (catalog.cashier && catalog.cashier.name) cashierName = catalog.cashier.name;
@@ -251,6 +283,30 @@ function escapeHtml(text) {
 
 function formatRp(value) {
     return 'Rp ' + Math.round(value).toLocaleString('id-ID');
+}
+
+const PAYMENT_LABELS = { cash: 'Tunai', card: 'Kartu', transfer: 'Transfer', qris: 'QRIS' };
+
+// Kasir discounts are capped by System Settings > Maksimal Diskon Kasir (admins are not)
+const DISCOUNT_LIMITED = @json(auth()->user()->isKasir());
+
+// Subtotal, discount (whole rupiah, never more than the subtotal) and total of the cart
+function cartTotals() {
+    let subtotal = 0;
+    for (let key in cart) subtotal += cart[key].price * cart[key].quantity;
+
+    const input = document.getElementById('discountInput');
+    const type = document.getElementById('discountType');
+    const value = Math.max(0, parseFloat(input && input.value) || 0);
+    let discount = type && type.value === 'percent' ? subtotal * Math.min(value, 100) / 100 : value;
+    discount = Math.min(Math.round(discount), subtotal);
+
+    return { subtotal: subtotal, discount: discount, total: subtotal - discount };
+}
+
+function maxDiscountPercent() {
+    const limit = parseFloat(catalogSettings.max_discount_percent);
+    return DISCOUNT_LIMITED && !isNaN(limit) ? limit : 100;
 }
 
 // Update cart display
@@ -313,8 +369,11 @@ function updateCart() {
         cartBody.appendChild(row);
     }
     
-    // Update totals
-    totalElement.textContent = `Rp ${total.toLocaleString()}`;
+    // Update totals (subtotal - discount)
+    const totals = cartTotals();
+    document.getElementById('subtotalAmount').textContent = formatRp(totals.subtotal);
+    document.getElementById('discountValue').textContent = totals.discount > 0 ? '- ' + formatRp(totals.discount) : '';
+    totalElement.textContent = formatRp(totals.total);
     countElement.textContent = `${count} Item`;
     
     // Update button states
@@ -344,7 +403,7 @@ function updateCart() {
 
 // Add item to cart
 function addToCart(product) {
-    if (!product || !product.barcode) {
+    if (!product || !product.id) {
         console.error('Invalid product data');
         return;
     }
@@ -360,7 +419,7 @@ function addToCart(product) {
         cart[barcode] = {
             id: product.id,
             name: product.name,
-            code: product.barcode,
+            code: product.barcode || product.sku || '',
             price: parseFloat(product.selling_price),
             stock: product.stock_quantity,
             quantity: 1
@@ -453,6 +512,143 @@ function showAlert(message, type = 'success') {
     });
 }
 
+// Put an item from the local catalog in the cart (after a scan or picking it by name)
+function addCatalogItem(item, code) {
+    if (item.price <= 0) {
+        showAlert(`Harga jual ${item.name} belum diatur. Atur harga di menu Items.`, 'error');
+        return;
+    }
+    if (item.stock <= 0) {
+        showAlert(`Stok ${item.name} habis`, 'error');
+        return;
+    }
+    addToCart({
+        id: item.id,
+        name: item.name,
+        barcode: code || (item.codes && item.codes[0]) || '',
+        sku: item.sku,
+        selling_price: item.price,
+        stock_quantity: item.stock
+    });
+}
+
+// ---------- Manual input by item name / SKU ----------
+// Every word typed must appear in the name or SKU ("cat merah" finds "Cat Akrilik Merah").
+// Items starting with the query come first, then in-stock items, then alphabetical.
+function searchCatalog(query, limit) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const first = words[0];
+    return catalogItems
+        .filter(item => words.every(w => item._search.includes(w)))
+        .map(item => ({
+            item: item,
+            rank: (item.name.toLowerCase().startsWith(first) ? 0 : 2) + (item.stock > 0 && item.price > 0 ? 0 : 1)
+        }))
+        .sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name))
+        .slice(0, limit || 8)
+        .map(r => r.item);
+}
+
+let suggestionList = [];
+let suggestionIndex = -1;
+let suggestionQuery = ''; // the text suggestionList was built for
+
+// Wrap the typed words in <mark>; matching runs on the raw text, escaping happens per piece
+function highlightMatch(text, query) {
+    text = String(text || '');
+    const words = query.split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (!words.length) return escapeHtml(text);
+    return text.split(new RegExp('(' + words.join('|') + ')', 'ig'))
+        .map((part, i) => i % 2 ? '<mark>' + escapeHtml(part) + '</mark>' : escapeHtml(part))
+        .join('');
+}
+
+function renderSuggestions(query) {
+    const box = document.getElementById('itemSuggestions');
+    const input = document.getElementById('barcodeInput');
+    // Digits only = probably a barcode being scanned/typed: don't pop up a list for it
+    if (query.length < 2 || /^\d+$/.test(query)) {
+        hideSuggestions();
+        return;
+    }
+    suggestionList = searchCatalog(query, 8);
+    suggestionIndex = suggestionList.length ? 0 : -1;
+    suggestionQuery = query;
+
+    if (!suggestionList.length) {
+        box.innerHTML = `<div class="item-suggestion disabled"><span class="text-sm">Tidak ada barang dengan nama "${escapeHtml(query)}"</span></div>`;
+    } else {
+        box.innerHTML = suggestionList.map((item, i) => {
+            const unavailable = item.stock <= 0 || item.price <= 0;
+            const note = item.price <= 0 ? 'Harga belum diatur' : (item.stock <= 0 ? 'Stok habis' : `Stok ${item.stock}${item.unit ? ' ' + escapeHtml(item.unit) : ''}`);
+            return `<div class="item-suggestion${i === 0 ? ' active' : ''}${unavailable ? ' disabled' : ''}" role="option" data-index="${i}">
+                <div>
+                    <div class="text-sm font-weight-bold">${highlightMatch(item.name, query)}</div>
+                    <div class="meta">${item.sku ? highlightMatch(item.sku, query) + ' · ' : ''}${note}</div>
+                </div>
+                <div class="price text-sm">${formatRp(item.price)}</div>
+            </div>`;
+        }).join('');
+    }
+    box.classList.remove('d-none');
+    input.setAttribute('aria-expanded', 'true');
+}
+
+function moveSuggestion(step) {
+    if (!suggestionList.length) return;
+    suggestionIndex = (suggestionIndex + step + suggestionList.length) % suggestionList.length;
+    document.querySelectorAll('#itemSuggestions .item-suggestion').forEach((el, i) => {
+        el.classList.toggle('active', i === suggestionIndex);
+        if (i === suggestionIndex) el.scrollIntoView({ block: 'nearest' });
+    });
+}
+
+function pickSuggestion(index) {
+    const item = suggestionList[index];
+    if (!item) return;
+    addCatalogItem(item, '');
+    const input = document.getElementById('barcodeInput');
+    input.value = '';
+    hideSuggestions();
+    input.focus();
+}
+
+function hideSuggestions() {
+    const box = document.getElementById('itemSuggestions');
+    if (!box) return;
+    box.classList.add('d-none');
+    box.innerHTML = '';
+    suggestionList = [];
+    suggestionIndex = -1;
+    suggestionQuery = '';
+    document.getElementById('barcodeInput').setAttribute('aria-expanded', 'false');
+}
+
+// Enter in the input: an exact barcode always wins (scanners type fast and end with Enter),
+// otherwise add the highlighted suggestion, otherwise try it as a barcode on the server.
+function submitKasirInput(value) {
+    value = String(value || '').trim();
+    if (!value) return;
+    if (catalogByCode[value]) {
+        hideSuggestions();
+        scanBarcode(value);
+        return;
+    }
+    if (suggestionQuery !== value) {
+        // List missing or built for older text (Enter pressed before it refreshed)
+        suggestionList = /^\d+$/.test(value) ? [] : searchCatalog(value, 8);
+        suggestionIndex = suggestionList.length ? 0 : -1;
+        suggestionQuery = value;
+    }
+    if (suggestionIndex >= 0 && suggestionList[suggestionIndex]) {
+        pickSuggestion(suggestionIndex);
+        return;
+    }
+    hideSuggestions();
+    scanBarcode(value);
+}
+
 // Scan: look the barcode up in the local catalog (instant, works offline).
 // Only a code that is not in the catalog yet (e.g. a barcode added a moment ago) asks the server.
 function scanBarcode(barcode) {
@@ -463,15 +659,7 @@ function scanBarcode(barcode) {
     }
     const item = catalogByCode[barcode];
     if (item) {
-        if (item.price <= 0) {
-            showAlert(`Harga jual ${item.name} belum diatur. Atur harga di menu Items.`, 'error');
-            return;
-        }
-        if (item.stock <= 0) {
-            showAlert(`Stok ${item.name} habis`, 'error');
-            return;
-        }
-        addToCart({ id: item.id, name: item.name, barcode: barcode, selling_price: item.price, stock_quantity: item.stock });
+        addCatalogItem(item, barcode);
         return;
     }
     if (!navigator.onLine) {
@@ -520,21 +708,42 @@ document.addEventListener('DOMContentLoaded', function() {
         // Auto-scan only for complete EAN13 (13 digits). Other types (CODE128/QR are 15 chars)
         // are submitted by the scanner's Enter key, otherwise they'd be cut off at 13 chars.
         if (/^\d{13}$/.test(barcode)) {
+            hideSuggestions();
             scanBarcode(barcode);
             this.value = ''; // Clear input
+            return;
         }
+
+        // Typing a name: show matching items (short delay so a fast scanner doesn't flash the list)
+        clearTimeout(barcodeInput._suggestTimer);
+        barcodeInput._suggestTimer = setTimeout(() => renderSuggestions(this.value.trim()), 120);
     });
-    
-    // Enter key handler
-    barcodeInput.addEventListener('keypress', function(e) {
+
+    // Enter / arrows / Escape
+    barcodeInput.addEventListener('keydown', function(e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); moveSuggestion(1); return; }
+        if (e.key === 'ArrowUp') { e.preventDefault(); moveSuggestion(-1); return; }
+        if (e.key === 'Escape') { hideSuggestions(); return; }
         if (e.key === 'Enter') {
             e.preventDefault();
-            const barcode = this.value.trim();
-            if (barcode) {
-                scanBarcode(barcode);
+            clearTimeout(barcodeInput._suggestTimer);
+            const value = this.value;
             this.value = '';
-            }
+            submitKasirInput(value);
         }
+    });
+
+    // Click a suggestion (mousedown so the input doesn't lose focus first)
+    document.getElementById('itemSuggestions').addEventListener('mousedown', function(e) {
+        const option = e.target.closest('.item-suggestion[data-index]');
+        if (!option) return;
+        e.preventDefault();
+        pickSuggestion(parseInt(option.dataset.index, 10));
+    });
+
+    // Close the list when clicking elsewhere
+    document.addEventListener('mousedown', function(e) {
+        if (!e.target.closest('#itemSuggestions, #barcodeInput')) hideSuggestions();
     });
 
     // Keep focus on the barcode input, except when the cashier clicks another field
@@ -623,168 +832,94 @@ function showFailedSales() {
 
 // Setup payment handlers
 function setupPaymentHandlers() {
-    console.log('Setting up payment handlers...');
-    
-    // Manual input handler
     const paidInput = document.getElementById('paidAmount');
-    if (paidInput) {
-        console.log('Paid input found, setting up event listeners');
-        paidInput.addEventListener('input', function() {
-            console.log('Paid input changed to:', this.value);
-            calculateChange();
-        });
-        
-        paidInput.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                console.log('Enter pressed in paid input');
-                processPayment();
-            }
-        });
-    } else {
-        console.error('Paid input not found');
-    }
+    paidInput.addEventListener('input', calculateChange);
+    paidInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') processPayment();
+    });
 
-    // Card / QRIS: hide cash inputs and treat the payment as exact
-    const methodSelect = document.getElementById('paymentMethod');
-    if (methodSelect) {
-        methodSelect.addEventListener('change', function() {
-            const isCash = this.value === 'cash';
-            document.getElementById('cashPaymentSection').style.display = isCash ? '' : 'none';
-            document.getElementById('nonCashPaymentSection').style.display = isCash ? 'none' : '';
-            if (!isCash) setExactAmount();
-        });
-    }
+    // Discount changes the total: redraw the cart totals
+    ['discountInput', 'discountType'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', updateCart);
+        document.getElementById(id).addEventListener('change', updateCart);
+    });
 
-    // Initial calculation
-    setTimeout(() => {
-        calculateChange();
-    }, 100);
+    // Card / QRIS / Transfer: hide cash inputs and treat the payment as exact
+    document.getElementById('paymentMethod').addEventListener('change', function() {
+        const isCash = this.value === 'cash';
+        document.getElementById('cashPaymentSection').style.display = isCash ? '' : 'none';
+        document.getElementById('nonCashPaymentSection').style.display = isCash ? 'none' : '';
+        if (!isCash) setExactAmount();
+    });
+
+    calculateChange();
 }
 
 // Set quick amount (called by HTML onclick)
 function setQuickAmount(amount) {
-    console.log('setQuickAmount called with:', amount);
     const paidInput = document.getElementById('paidAmount');
-    if (paidInput) {
-        paidInput.value = amount;
-        console.log('Set paid amount to:', amount);
-        calculateChange();
-        paidInput.focus();
-    } else {
-        console.error('Paid input not found in setQuickAmount');
-    }
+    paidInput.value = amount;
+    calculateChange();
+    paidInput.focus();
 }
 
 // Set exact amount (total payment)
 function setExactAmount() {
-    console.log('setExactAmount called');
-    const totalElement = document.getElementById('totalAmount');
-    if (totalElement) {
-        const totalText = totalElement.textContent;
-        const total = parseInt(totalText.replace(/[^\d]/g, ''));
-        console.log('Total from element:', totalText, 'Parsed total:', total);
-        if (!isNaN(total)) {
-            setQuickAmount(total);
-        }
-    } else {
-        console.error('Total element not found');
-    }
+    setQuickAmount(cartTotals().total);
 }
 
 // Calculate change
 function calculateChange() {
-    console.log('calculateChange called');
-    const totalElement = document.getElementById('totalAmount');
     const paidInput = document.getElementById('paidAmount');
     const changeElement = document.getElementById('changeAmount');
-    
-    console.log('Elements found:', {
-        totalElement: !!totalElement,
-        paidInput: !!paidInput,
-        changeElement: !!changeElement
-    });
-    
-    if (!totalElement || !paidInput || !changeElement) {
-        console.error('One or more payment elements not found');
-            return;
-    }
-    
-    const totalText = totalElement.textContent;
-    const total = parseInt(totalText.replace(/[^\d]/g, ''));
-    const paid = parseInt(paidInput.value) || 0;
-    
-    console.log('Values:', {
-        totalText: totalText,
-        total: total,
-        paid: paid
-    });
-    
-    if (!isNaN(total) && !isNaN(paid)) {
-        const change = paid - total;
-        console.log('Calculated change:', change);
-        
-        // Use .value because changeAmount is an input readonly
-        changeElement.value = `Rp ${change.toLocaleString()}`;
-        
-        // Change color based on change amount
-        if (change < 0) {
-            changeElement.style.color = '#dc3545'; // Red for negative
-        } else if (change === 0) {
-            changeElement.style.color = '#28a745'; // Green for exact
-        } else {
-            changeElement.style.color = '#17a2b8'; // Blue for positive
-        }
-        
-        console.log('Change element updated:', changeElement.value);
-    } else {
-        console.error('Invalid total or paid amount');
-    }
+    if (!paidInput || !changeElement) return;
+
+    const change = (parseInt(paidInput.value) || 0) - cartTotals().total;
+    changeElement.value = formatRp(change);
+    // Red when short, green when exact, blue when there is change to give
+    changeElement.style.color = change < 0 ? '#dc3545' : (change === 0 ? '#28a745' : '#17a2b8');
 }
 
 // Process payment
 function processPayment() {
-    console.log('processPayment called');
-    const totalElement = document.getElementById('totalAmount');
-    const paidInput = document.getElementById('paidAmount');
-    const changeElement = document.getElementById('changeAmount');
-    
-    if (!totalElement || !paidInput || !changeElement) {
-        showAlert('Element pembayaran tidak ditemukan', 'error');
-        return;
-    }
-    
-    const totalText = totalElement.textContent;
-    const total = parseInt(totalText.replace(/[^\d]/g, ''));
+    const totals = cartTotals();
     const methodSelect = document.getElementById('paymentMethod');
-    const isCash = !methodSelect || methodSelect.value === 'cash';
+    const isCash = methodSelect.value === 'cash';
     // Non-cash payments are always for the exact amount (cart may have changed after selecting the method)
-    const paid = isCash ? (parseInt(paidInput.value) || 0) : total;
+    const paid = isCash ? (parseInt(document.getElementById('paidAmount').value) || 0) : totals.total;
 
-    console.log('Processing payment:', { total, paid });
-    
-    if (isNaN(total) || total <= 0) {
+    if (totals.subtotal <= 0) {
         showAlert('Keranjang belanja kosong', 'error');
         return;
     }
-    
-    if (isNaN(paid) || paid <= 0) {
+
+    const limit = maxDiscountPercent();
+    if (totals.discount > 0 && totals.discount > Math.floor(totals.subtotal * limit / 100)) {
+        showAlert(`Diskon maksimal ${limit}% (${formatRp(Math.floor(totals.subtotal * limit / 100))})`, 'error');
+        return;
+    }
+
+    if (isCash && paid <= 0 && totals.total > 0) {
         showAlert('Masukkan jumlah pembayaran', 'error');
         return;
     }
-    
-    if (paid < total) {
+
+    if (paid < totals.total) {
         showAlert('Pembayaran kurang dari total belanja', 'error');
         return;
     }
-    
-    // Show confirmation
+
+    const customer = document.getElementById('customerName').value.trim();
     Swal.fire({
         title: 'Konfirmasi Pembayaran',
         html: `
-            <div class="text-left">
-                <p><strong>Total Belanja:</strong> Rp ${total.toLocaleString()}</p>
-                <p><strong>Jumlah Bayar:</strong> Rp ${paid.toLocaleString()}</p>
-                <p><strong>Kembalian:</strong> Rp ${(paid - total).toLocaleString()}</p>
+            <div class="text-start">
+                ${customer ? `<p><strong>Pelanggan:</strong> ${escapeHtml(customer)}</p>` : ''}
+                <p><strong>Subtotal:</strong> ${formatRp(totals.subtotal)}</p>
+                ${totals.discount > 0 ? `<p><strong>Diskon:</strong> - ${formatRp(totals.discount)}</p>` : ''}
+                <p><strong>Total Belanja:</strong> ${formatRp(totals.total)}</p>
+                <p><strong>Jumlah Bayar:</strong> ${formatRp(paid)} (${escapeHtml(methodSelect.options[methodSelect.selectedIndex].text)})</p>
+                <p><strong>Kembalian:</strong> ${formatRp(paid - totals.total)}</p>
             </div>
         `,
         icon: 'question',
@@ -794,8 +929,7 @@ function processPayment() {
         reverseButtons: true
     }).then((result) => {
         if (result.isConfirmed) {
-            // Process the payment
-            processPaymentTransaction(total, paid, paid - total);
+            processPaymentTransaction(totals, paid);
         }
     });
 }
@@ -809,13 +943,18 @@ function resetPaymentButton() {
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle me-2"></i>Proses Pembayaran'; }
 }
 
-function clearAfterSale() {
+// Empty cart, discount, customer and payment fields for the next customer
+function resetSaleForm() {
     cart = {};
+    document.getElementById('discountInput').value = '';
+    document.getElementById('discountType').value = 'amount';
+    document.getElementById('customerName').value = '';
+    document.getElementById('paidAmount').value = '0';
     updateCart();
-    const paidInput = document.getElementById('paidAmount');
-    const changeElement = document.getElementById('changeAmount');
-    if (paidInput) paidInput.value = '0';
-    if (changeElement) changeElement.value = 'Rp 0';
+}
+
+function clearAfterSale() {
+    resetSaleForm();
     resetPaymentButton();
 }
 
@@ -824,7 +963,7 @@ function clearAfterSale() {
 // expired session) the sale goes into the offline queue with that same id, gets an offline
 // receipt, and is sent automatically later. The server ignores a second copy of the same id,
 // so a sale that did reach the server before the connection dropped is never counted twice.
-function processPaymentTransaction(total, paid, change) {
+function processPaymentTransaction(totals, paid) {
     if (paymentInProgress) return;
     paymentInProgress = true;
     const btn = document.getElementById('processPaymentBtn');
@@ -846,10 +985,13 @@ function processPaymentTransaction(total, paid, change) {
         transaction_code: KasirOffline.offlineCode(now), // only used if it ends up as an offline sale
         created_at: now.toISOString(),
         items: items,
-        total_amount: total,
+        subtotal: totals.subtotal,
+        discount_amount: totals.discount,
+        total_amount: totals.total,
         paid_amount: paid,
-        change_amount: change,
+        change_amount: paid - totals.total,
         payment_method: (paymentMethodSelect && paymentMethodSelect.value) ? paymentMethodSelect.value : 'cash',
+        customer_name: document.getElementById('customerName').value.trim(),
         cashier_name: cashierName,
     };
 
@@ -941,12 +1083,15 @@ function printOfflineReceipt(sale) {
   <div>No   : ${escapeHtml(sale.transaction_code)}</div>
   <div>Tgl  : ${escapeHtml(when)}</div>
   <div>Kasir: ${escapeHtml(sale.cashier_name || '')}</div>
+  ${sale.customer_name ? `<div>Plgn : ${escapeHtml(sale.customer_name)}</div>` : ''}
   <hr>
   <table>${lines}</table>
   <hr>
   <table>
+    ${sale.discount_amount > 0 ? `<tr><td>Subtotal</td><td class="r">${formatRp(sale.subtotal)}</td></tr>
+    <tr><td>Diskon</td><td class="r">- ${formatRp(sale.discount_amount)}</td></tr>` : ''}
     <tr class="b"><td>TOTAL</td><td class="r">${formatRp(sale.total_amount)}</td></tr>
-    <tr><td>Bayar (${escapeHtml(String(sale.payment_method).toUpperCase())})</td><td class="r">${formatRp(sale.paid_amount)}</td></tr>
+    <tr><td>Bayar (${escapeHtml(PAYMENT_LABELS[sale.payment_method] || String(sale.payment_method).toUpperCase())})</td><td class="r">${formatRp(sale.paid_amount)}</td></tr>
     <tr><td>Kembali</td><td class="r">${formatRp(sale.change_amount)}</td></tr>
   </table>
   <hr>
@@ -981,13 +1126,7 @@ function cancelTransaction() {
         reverseButtons: true
     }).then((result) => {
         if (result.isConfirmed) {
-            clearCart();
-            const paidInput = document.getElementById('paidAmount');
-            const changeElement = document.getElementById('changeAmount');
-            
-            if (paidInput) paidInput.value = '0';
-            if (changeElement) changeElement.value = 'Rp 0';
-            
+            resetSaleForm();
             showAlert('Transaksi dibatalkan', 'info');
         }
     });

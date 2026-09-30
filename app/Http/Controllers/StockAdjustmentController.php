@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\StockAdjustment;
+use App\Models\StockMovement;
 use App\Models\Item;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -11,11 +12,35 @@ use Illuminate\Support\Facades\Auth;
 
 class StockAdjustmentController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $stockAdjustments = StockAdjustment::with(['item', 'user'])
-            ->orderBy('created_at', 'desc')
-            ->get();
+        $query = StockAdjustment::with(['item', 'user']);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('transaction_code', 'like', "%{$search}%")
+                  ->orWhere('notes', 'like', "%{$search}%")
+                  ->orWhereHas('item', fn ($i) => $i->where('name', 'like', "%{$search}%")->orWhere('sku', 'like', "%{$search}%"))
+                  ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
+        if ($request->filled('reason')) {
+            $query->where('reason', $request->reason);
+        }
+        if ($request->filled('start_date')) {
+            $query->whereDate('adjustment_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('adjustment_date', '<=', $request->end_date);
+        }
+
+        $stockAdjustments = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
+
         return view('pages.stock-adjustments.index', compact('stockAdjustments'));
     }
 
@@ -74,7 +99,7 @@ class StockAdjustmentController extends Controller
 
             // Update item stock
             $item->stock_quantity = $stockAfter;
-            $item->save();
+            $item->stockMovementAs('adjustment', $stockAdjustment, $stockAdjustment->reason_label)->save();
 
             DB::commit();
             return redirect()->route('stock-adjustments.index')->with('success', 'Stock Adjustment created successfully.');
@@ -150,10 +175,13 @@ class StockAdjustmentController extends Controller
                 'adjustment_date' => $request->adjustment_date,
             ]);
 
-            // Update both items
-            $item->save();
+            // Update both items. When the item didn't change they are the same instance: save once,
+            // so the kartu stok shows the net change as one line.
             $newItem->stock_quantity = $stockAfter;
-            $newItem->save();
+            if (!$item->is($newItem)) {
+                $item->stockMovementAs('adjustment_edit', $stockAdjustment, 'Penyesuaian dipindah ke barang lain')->save();
+            }
+            $newItem->stockMovementAs('adjustment_edit', $stockAdjustment, $stockAdjustment->reason_label)->save();
 
             DB::commit();
             return redirect()->route('stock-adjustments.index')->with('success', 'Stock Adjustment updated successfully.');
@@ -175,10 +203,11 @@ class StockAdjustmentController extends Controller
             } else {
                 $item->stock_quantity += $stockAdjustment->quantity;
             }
-            $item->save();
+            $item->stockMovementAs('adjustment_delete', $stockAdjustment)->save();
 
             // Delete the adjustment record
             $stockAdjustment->delete();
+            StockMovement::detachReference(StockAdjustment::class, [$stockAdjustment->id]);
 
             DB::commit();
             return redirect()->route('stock-adjustments.index')->with('success', 'Stock Adjustment deleted successfully.');

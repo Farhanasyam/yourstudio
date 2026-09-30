@@ -7,14 +7,18 @@ use App\Models\Transaction;
 use App\Models\TransactionItem;
 use App\Models\Item;
 use App\Models\Category;
+use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 
 class ReportController extends Controller
 {
+    private const PAYMENT_LABELS = ['cash' => 'Tunai', 'card' => 'Kartu Debit/Kredit', 'transfer' => 'Transfer Bank', 'qris' => 'QRIS'];
+
     public function __construct()
     {
         $this->middleware(['auth', 'superadmin']);
@@ -61,47 +65,46 @@ class ReportController extends Controller
     {
         $request->validate([
             'type' => 'required|in:' . implode(',', array_keys(Report::getTypes())),
-            'name' => 'required|string|max:255',
+            'name' => 'nullable|string|max:255',
+            'period_date' => 'nullable|date',
+            'period_month' => 'nullable|date_format:Y-m',
+            'period_year' => 'nullable|integer|min:2000|max:2100',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ], [
             'type.required' => 'Jenis laporan harus dipilih.',
             'type.in' => 'Jenis laporan tidak valid.',
-            'name.required' => 'Nama laporan harus diisi.',
             'name.max' => 'Nama laporan maksimal 255 karakter.',
+            'period_date.date' => 'Tanggal laporan harus berupa tanggal yang valid.',
+            'period_month.date_format' => 'Bulan laporan tidak valid.',
+            'period_year.*' => 'Tahun laporan tidak valid.',
             'start_date.date' => 'Tanggal mulai harus berupa tanggal yang valid.',
             'end_date.date' => 'Tanggal selesai harus berupa tanggal yang valid.',
             'end_date.after_or_equal' => 'Tanggal selesai harus sama atau setelah tanggal mulai.',
         ]);
 
         $type = $request->type;
-        
-        // Check if report type needs date range
-        $needsDateRange = in_array($type, [
-            Report::TYPE_DAILY_SALES,
-            Report::TYPE_MONTHLY_SALES,
-            Report::TYPE_ITEM_TRENDS,
-            Report::TYPE_CASHIER_PERFORMANCE,
-            Report::TYPE_SALES_BY_CATEGORY,
-            Report::TYPE_PROFIT_ANALYSIS
-        ]);
 
-        if ($needsDateRange) {
-            if (!$request->start_date || !$request->end_date) {
-                return back()->withErrors(['date_range' => 'Tanggal mulai dan selesai diperlukan untuk jenis laporan ini.'])->withInput();
-            }
+        if (in_array($type, Report::rangeTypes()) && (!$request->start_date || !$request->end_date)) {
+            return back()->withErrors(['date_range' => 'Tanggal mulai dan selesai diperlukan untuk jenis laporan ini.'])->withInput();
         }
 
-        $startDate = $request->start_date ? Carbon::parse($request->start_date) : null;
-        $endDate = $request->end_date ? Carbon::parse($request->end_date) : null;
+        [$startDate, $endDate] = $this->resolvePeriod($request, $type);
 
         try {
             // Generate report data
             $data = $this->generateReportData($type, $startDate, $endDate);
+            if ($startDate) {
+                $data['period']['label'] = $this->periodLabel($startDate, $endDate);
+            }
+
+            $name = trim((string) $request->name) !== ''
+                ? $request->name
+                : Report::getTypes()[$type] . ($startDate ? ' - ' . $data['period']['label'] : ' - ' . now()->locale('id')->translatedFormat('j F Y'));
 
             // Create report record
             $report = Report::create([
-                'name' => $request->name,
+                'name' => $name,
                 'type' => $type,
                 'parameters' => [
                     'start_date' => $startDate ? $startDate->toDateString() : null,
@@ -126,7 +129,12 @@ class ReportController extends Controller
      */
     public function show(Report $report)
     {
-        return view('pages.reports.show', compact('report'));
+        $report->load('generatedBy:id,name');
+        // Letterhead: store details from System Settings
+        $store = SystemSetting::whereIn('key', ['store_name', 'store_address', 'store_phone', 'store_instagram'])
+            ->pluck('value', 'key');
+
+        return view('pages.reports.show', compact('report', 'store'));
     }
 
 
@@ -149,6 +157,52 @@ class ReportController extends Controller
     }
 
     /**
+     * Start and end date of the report. Daily / monthly / yearly reports take one day, month or
+     * year (period_date / period_month / period_year, default: the current one); an explicit
+     * start_date + end_date still works for them. Stock reports have no period.
+     */
+    private function resolvePeriod(Request $request, string $type): array
+    {
+        if ($request->start_date && $request->end_date && !$request->hasAny(['period_date', 'period_month', 'period_year'])) {
+            return [Carbon::parse($request->start_date)->startOfDay(), Carbon::parse($request->end_date)->startOfDay()];
+        }
+
+        switch ($type) {
+            case Report::TYPE_DAILY_SALES:
+                $day = $request->period_date ? Carbon::parse($request->period_date) : today();
+                return [$day->copy()->startOfDay(), $day->copy()->startOfDay()];
+            case Report::TYPE_MONTHLY_SALES:
+                $month = $request->period_month ? Carbon::createFromFormat('Y-m-d', $request->period_month . '-01') : today();
+                return [$month->copy()->startOfMonth()->startOfDay(), $month->copy()->endOfMonth()->startOfDay()];
+            case Report::TYPE_YEARLY_SALES:
+                $year = (int) ($request->period_year ?: today()->year);
+                return [Carbon::create($year, 1, 1), Carbon::create($year, 12, 31)];
+            default:
+                return [null, null];
+        }
+    }
+
+    /**
+     * "Rabu, 30 September 2026", "September 2026", "Tahun 2026" or "1 Sep 2026 - 15 Sep 2026"
+     */
+    private function periodLabel(Carbon $start, Carbon $end): string
+    {
+        $start = $start->copy()->locale('id');
+        $end = $end->copy()->locale('id');
+
+        if ($start->isSameDay($end)) {
+            return $start->translatedFormat('l, j F Y');
+        }
+        if ($start->isSameDay($start->copy()->startOfMonth()) && $end->isSameDay($start->copy()->endOfMonth())) {
+            return $start->translatedFormat('F Y');
+        }
+        if ($start->isSameDay($start->copy()->startOfYear()) && $end->isSameDay($start->copy()->endOfYear())) {
+            return 'Tahun ' . $start->year;
+        }
+        return $start->translatedFormat('j M Y') . ' - ' . $end->translatedFormat('j M Y');
+    }
+
+    /**
      * Generate report data based on type
      */
     private function generateReportData($type, $startDate, $endDate)
@@ -156,10 +210,9 @@ class ReportController extends Controller
         try {
             switch ($type) {
                 case Report::TYPE_DAILY_SALES:
-                    return $this->generateDailySalesReport($startDate, $endDate);
-                
                 case Report::TYPE_MONTHLY_SALES:
-                    return $this->generateMonthlySalesReport($startDate, $endDate);
+                case Report::TYPE_YEARLY_SALES:
+                    return $this->generateSalesReport($type, $startDate, $endDate);
                 
                 case Report::TYPE_STOCK_REPORT:
                     return $this->generateStockReport();
@@ -197,98 +250,152 @@ class ReportController extends Controller
     }
 
     /**
-     * Generate daily sales report
+     * Sales of one period, from completed transactions only. Net sales are after the transaction
+     * discount; gross profit is net sales minus the cost of goods (purchase price when sold).
+     * Detail rows: each transaction (daily), each day (monthly) or each month (yearly).
      */
-    private function generateDailySalesReport($startDate, $endDate)
+    private function generateSalesReport(string $type, Carbon $startDate, Carbon $endDate): array
     {
-        $dailySales = Transaction::select(
-                DB::raw('DATE(COALESCE(transaction_date, created_at)) as date'),
-                DB::raw('COUNT(*) as transaction_count'),
-                DB::raw('SUM(total_amount) as total_sales'),
-                DB::raw('SUM(COALESCE(subtotal, total_amount)) as subtotal'),
-            )
-            ->where(function($query) use ($startDate, $endDate) {
-                $query->whereDate('transaction_date', '>=', $startDate->toDateString())
-                      ->whereDate('transaction_date', '<=', $endDate->toDateString())
-                      ->orWhere(function($q) use ($startDate, $endDate) {
-                          $q->whereDate('created_at', '>=', $startDate->toDateString())
-                            ->whereDate('created_at', '<=', $endDate->toDateString());
-                      });
-            })
-            ->where(function($query) {
-                $query->where('status', 'completed')
-                      ->orWhereNull('status')
-                      ->orWhere('status', '');
-            })
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
+        $range = [$startDate->copy()->startOfDay(), $endDate->copy()->endOfDay()];
+        $completedInPeriod = fn ($query) => $query
+            ->where('transactions.status', 'completed')
+            ->whereBetween('transactions.transaction_date', $range);
+        // Sales from before cost_price was recorded fall back to the item's current purchase price
+        $unitCost = 'COALESCE(transaction_items.cost_price, items.purchase_price, 0)';
 
-        $summary = [
-            'total_transactions' => $dailySales->sum('transaction_count'),
-            'total_sales' => $dailySales->sum('total_sales'),
-            'total_subtotal' => $dailySales->sum('subtotal'),
-            'average_daily_sales' => $dailySales->avg('total_sales'),
-            'best_day' => $dailySales->sortByDesc('total_sales')->first(),
+        // Items sold and cost of goods per transaction
+        $lines = TransactionItem::query()
+            ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
+            ->leftJoin('items', 'items.id', '=', 'transaction_items.item_id')
+            ->tap($completedInPeriod)
+            ->groupBy('transaction_items.transaction_id')
+            ->select(
+                'transaction_items.transaction_id',
+                DB::raw('SUM(transaction_items.quantity) as quantity'),
+                DB::raw("SUM(transaction_items.quantity * {$unitCost}) as cost")
+            )
+            ->get()
+            ->keyBy('transaction_id');
+
+        $singleDay = $startDate->isSameDay($endDate);
+        $transactions = Transaction::query()
+            ->with('cashier:id,name')
+            ->tap($completedInPeriod)
+            ->orderBy('transaction_date')
+            ->get(['id', 'transaction_code', 'cashier_id', 'transaction_date', 'subtotal', 'discount_amount', 'total_amount', 'payment_method'])
+            ->map(function ($t) use ($lines, $singleDay) {
+                $line = $lines->get($t->id);
+                $gross = (float) ($t->subtotal ?? $t->total_amount);
+                $discount = (float) $t->discount_amount;
+                $cost = $line ? (float) $line->cost : 0;
+                return [
+                    'day' => $t->transaction_date->format('Y-m-d'),
+                    'month' => $t->transaction_date->format('Y-m'),
+                    'hour' => $t->transaction_date->format('H'),
+                    'time' => $t->transaction_date->format($singleDay ? 'H:i' : 'd/m/Y H:i'),
+                    'transaction_code' => $t->transaction_code,
+                    'cashier_name' => $t->cashier->name ?? '-',
+                    'payment_method' => self::PAYMENT_LABELS[$t->payment_method] ?? strtoupper((string) $t->payment_method),
+                    'transaction_count' => 1,
+                    'items_sold' => $line ? (int) $line->quantity : 0,
+                    'gross_sales' => $gross,
+                    'discount' => $discount,
+                    'net_sales' => $gross - $discount,
+                    'total_cost' => $cost,
+                    'gross_profit' => $gross - $discount - $cost,
+                ];
+            });
+
+        $totals = fn ($rows) => [
+            'transaction_count' => $rows->count(),
+            'items_sold' => (int) $rows->sum('items_sold'),
+            'gross_sales' => round($rows->sum('gross_sales'), 2),
+            'discount' => round($rows->sum('discount'), 2),
+            'net_sales' => round($rows->sum('net_sales'), 2),
+            'total_cost' => round($rows->sum('total_cost'), 2),
+            'gross_profit' => round($rows->sum('gross_profit'), 2),
         ];
 
+        $highlights = [];
+        if ($type === Report::TYPE_MONTHLY_SALES) {
+            // Every day of the period, days without sales included
+            $byDay = $transactions->groupBy('day');
+            $rows = collect(CarbonPeriod::create($startDate, $endDate))
+                ->map(fn ($day) => ['date' => $day->format('Y-m-d')] + $totals($byDay->get($day->format('Y-m-d'), collect())));
+            $active = $rows->where('transaction_count', '>', 0);
+            if ($best = $active->sortByDesc('net_sales')->first()) {
+                $highlights[] = ['label' => 'Hari Penjualan Tertinggi', 'value' => Carbon::parse($best['date'])->locale('id')->translatedFormat('l, j F Y'), 'amount' => $best['net_sales']];
+            }
+            $highlights[] = ['label' => 'Rata-rata per Hari Berjualan', 'value' => $active->count() . ' hari berjualan', 'amount' => $active->count() ? round($active->sum('net_sales') / $active->count(), 2) : 0];
+        } elseif ($type === Report::TYPE_YEARLY_SALES) {
+            // Every month of the period
+            $byMonth = $transactions->groupBy('month');
+            $rows = collect(CarbonPeriod::create($startDate->copy()->startOfMonth(), '1 month', $endDate))
+                ->map(fn ($month) => [
+                    'month' => $month->format('Y-m'),
+                    'month_label' => $month->copy()->locale('id')->translatedFormat('F Y'),
+                ] + $totals($byMonth->get($month->format('Y-m'), collect())));
+            $active = $rows->where('transaction_count', '>', 0);
+            if ($best = $active->sortByDesc('net_sales')->first()) {
+                $highlights[] = ['label' => 'Bulan Penjualan Tertinggi', 'value' => $best['month_label'], 'amount' => $best['net_sales']];
+            }
+            $highlights[] = ['label' => 'Rata-rata per Bulan Berjualan', 'value' => $active->count() . ' bulan berjualan', 'amount' => $active->count() ? round($active->sum('net_sales') / $active->count(), 2) : 0];
+        } else {
+            $rows = $transactions->map(fn ($row) => array_diff_key($row, array_flip(['day', 'month', 'hour', 'transaction_count'])));
+            if ($busiest = $transactions->groupBy('hour')->sortByDesc(fn ($hour) => $hour->count())->keys()->first()) {
+                $highlights[] = ['label' => 'Jam Tersibuk', 'value' => $busiest . ':00 - ' . $busiest . ':59 WIB', 'amount' => null];
+            }
+            if ($largest = $transactions->sortByDesc('net_sales')->first()) {
+                $highlights[] = ['label' => 'Transaksi Terbesar', 'value' => $largest['transaction_code'], 'amount' => $largest['net_sales']];
+            }
+        }
+
+        $summary = $totals($transactions);
+        $summary['profit_margin'] = $summary['net_sales'] > 0 ? round($summary['gross_profit'] / $summary['net_sales'] * 100, 2) : 0;
+        $summary['average_transaction'] = $summary['transaction_count'] ? round($summary['net_sales'] / $summary['transaction_count'], 2) : 0;
+        $summary['cancelled_count'] = Transaction::where('status', 'cancelled')->whereBetween('transaction_date', $range)->count();
+
+        $payments = $transactions->groupBy('payment_method')
+            ->map(fn ($group, $method) => [
+                'method' => $method,
+                'transaction_count' => $group->count(),
+                'net_sales' => round($group->sum('net_sales'), 2),
+            ])
+            ->sortByDesc('net_sales')
+            ->values();
+
+        $topItems = TransactionItem::query()
+            ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
+            ->leftJoin('items', 'items.id', '=', 'transaction_items.item_id')
+            ->tap($completedInPeriod)
+            ->groupBy('transaction_items.item_id')
+            ->select(
+                DB::raw('COALESCE(MAX(transaction_items.item_name), MAX(items.name)) as item_name'),
+                DB::raw('COALESCE(MAX(transaction_items.item_sku), MAX(items.sku)) as item_sku'),
+                DB::raw('SUM(transaction_items.quantity) as quantity'),
+                DB::raw('SUM(transaction_items.subtotal) as revenue')
+            )
+            ->orderByDesc('quantity')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row) => [
+                'item_name' => $row->item_name ?? 'Barang Terhapus',
+                'item_sku' => $row->item_sku ?? '-',
+                'quantity' => (int) $row->quantity,
+                'revenue' => round((float) $row->revenue, 2),
+            ]);
+
         return [
-            'type' => 'daily_sales',
+            'type' => $type,
             'period' => [
                 'start_date' => $startDate->toDateString(),
                 'end_date' => $endDate->toDateString(),
             ],
             'summary' => $summary,
-            'data' => $dailySales,
-        ];
-    }
-
-    /**
-     * Generate monthly sales report
-     */
-    private function generateMonthlySalesReport($startDate, $endDate)
-    {
-        $monthlySales = Transaction::select(
-                DB::raw('YEAR(COALESCE(transaction_date, created_at)) as year'),
-                DB::raw('MONTH(COALESCE(transaction_date, created_at)) as month'),
-                DB::raw('COUNT(*) as transaction_count'),
-                DB::raw('SUM(total_amount) as total_sales'),
-                DB::raw('SUM(COALESCE(subtotal, total_amount)) as subtotal'),
-            )
-            ->where(function($query) use ($startDate, $endDate) {
-                $query->whereDate('transaction_date', '>=', $startDate->toDateString())
-                      ->whereDate('transaction_date', '<=', $endDate->toDateString())
-                      ->orWhere(function($q) use ($startDate, $endDate) {
-                          $q->whereDate('created_at', '>=', $startDate->toDateString())
-                            ->whereDate('created_at', '<=', $endDate->toDateString());
-                      });
-            })
-            ->where(function($query) {
-                $query->where('status', 'completed')
-                      ->orWhereNull('status')
-                      ->orWhere('status', '');
-            })
-            ->groupBy('year', 'month')
-            ->orderBy('year')
-            ->orderBy('month')
-            ->get();
-
-        $summary = [
-            'total_transactions' => $monthlySales->sum('transaction_count'),
-            'total_sales' => $monthlySales->sum('total_sales'),
-            'total_subtotal' => $monthlySales->sum('subtotal'),
-            'average_monthly_sales' => $monthlySales->avg('total_sales'),
-            'best_month' => $monthlySales->sortByDesc('total_sales')->first(),
-        ];
-
-        return [
-            'type' => 'monthly_sales',
-            'period' => [
-                'start_date' => $startDate->toDateString(),
-                'end_date' => $endDate->toDateString(),
-            ],
-            'summary' => $summary,
-            'data' => $monthlySales,
+            'highlights' => $highlights,
+            'payments' => $payments,
+            'top_items' => $topItems,
+            'data' => $rows->values(),
         ];
     }
 
@@ -593,68 +700,76 @@ class ReportController extends Controller
     }
 
     /**
-     * Generate profit analysis report
+     * Gross profit per item: net sales (after the sale's discount, spread over its lines by value)
+     * minus the cost of goods sold, at the purchase price recorded when each item was sold.
      */
     private function generateProfitAnalysisReport($startDate, $endDate)
     {
-        $profitAnalysis = TransactionItem::select(
-                'items.id',
-                'items.name',
-                'items.sku',
-                'items.purchase_price',
-                DB::raw('SUM(transaction_items.quantity) as total_sold'),
-                DB::raw('SUM(transaction_items.quantity * transaction_items.unit_price) as total_revenue'),
-                DB::raw('SUM(transaction_items.quantity * items.purchase_price) as total_cost'),
-                DB::raw('SUM(transaction_items.quantity * transaction_items.unit_price) - SUM(transaction_items.quantity * items.purchase_price) as total_profit')
-            )
-            ->join('items', 'transaction_items.item_id', '=', 'items.id')
-            ->whereHas('transaction', function($query) use ($startDate, $endDate) {
-                $query->where(function($q) use ($startDate, $endDate) {
-                    $q->whereDate('transaction_date', '>=', $startDate->toDateString())
-                      ->whereDate('transaction_date', '<=', $endDate->toDateString())
-                      ->orWhere(function($subQ) use ($startDate, $endDate) {
-                          $subQ->whereDate('created_at', '>=', $startDate->toDateString())
-                               ->whereDate('created_at', '<=', $endDate->toDateString());
-                      });
-                })
-                ->where(function($q) {
-                    $q->where('status', 'completed')
-                      ->orWhereNull('status')
-                      ->orWhere('status', '');
-                });
-            })
-            ->groupBy('items.id', 'items.name', 'items.sku', 'items.purchase_price')
-            ->orderBy('total_profit', 'desc')
-            ->get()
-            ->map(function($item) {
-                $profitMargin = $item->total_revenue > 0 ? ($item->total_profit / $item->total_revenue) * 100 : 0;
-                return [
-                    'item_id' => $item->id,
-                    'item_name' => $item->name,
-                    'item_sku' => $item->sku,
-                    'purchase_price' => $item->purchase_price,
-                    'total_sold' => $item->total_sold,
-                    'total_revenue' => $item->total_revenue,
-                    'total_cost' => $item->total_cost,
-                    'total_profit' => $item->total_profit,
-                    'profit_margin' => $profitMargin,
-                    'average_selling_price' => $item->total_sold > 0 ? $item->total_revenue / $item->total_sold : 0,
-                ];
-            });
+        // Share of the whole-sale discount carried by one line, in proportion to its value
+        $discountShare = 'CASE WHEN transactions.subtotal > 0 THEN transaction_items.subtotal * transactions.discount_amount / transactions.subtotal ELSE 0 END';
+        // Sales from before cost_price was recorded fall back to the item's current purchase price
+        $unitCost = 'COALESCE(transaction_items.cost_price, items.purchase_price, 0)';
 
+        $completedInPeriod = fn ($query) => $query
+            ->where('transactions.status', 'completed')
+            ->whereBetween('transactions.transaction_date', [$startDate->copy()->startOfDay(), $endDate->copy()->endOfDay()]);
+
+        $profitAnalysis = TransactionItem::query()
+            ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
+            ->leftJoin('items', 'items.id', '=', 'transaction_items.item_id')
+            ->leftJoin('categories', 'categories.id', '=', 'items.category_id')
+            ->tap($completedInPeriod)
+            ->groupBy('transaction_items.item_id')
+            ->select(
+                'transaction_items.item_id',
+                DB::raw('MAX(transaction_items.item_name) as item_name'),
+                DB::raw('MAX(transaction_items.item_sku) as item_sku'),
+                DB::raw('MAX(categories.name) as category_name'),
+                DB::raw('SUM(transaction_items.quantity) as total_sold'),
+                DB::raw('SUM(transaction_items.subtotal) as gross_sales'),
+                DB::raw("SUM({$discountShare}) as discount"),
+                DB::raw("SUM(transaction_items.quantity * {$unitCost}) as total_cost"),
+                DB::raw("SUM(CASE WHEN {$unitCost} <= 0 THEN 1 ELSE 0 END) as lines_without_cost")
+            )
+            ->get()
+            ->map(function ($row) {
+                $netSales = (float) $row->gross_sales - (float) $row->discount;
+                $profit = $netSales - (float) $row->total_cost;
+                return [
+                    'item_id' => $row->item_id,
+                    'item_name' => $row->item_name,
+                    'item_sku' => $row->item_sku,
+                    'category_name' => $row->category_name ?? 'Tidak Ada Kategori',
+                    'total_sold' => (int) $row->total_sold,
+                    'gross_sales' => round((float) $row->gross_sales, 2),
+                    'discount' => round((float) $row->discount, 2),
+                    'net_sales' => round($netSales, 2),
+                    'total_cost' => round((float) $row->total_cost, 2),
+                    'gross_profit' => round($profit, 2),
+                    'profit_margin' => $netSales > 0 ? round($profit / $netSales * 100, 2) : 0,
+                    'missing_purchase_price' => $row->lines_without_cost > 0 ? 'Ya' : 'Tidak',
+                ];
+            })
+            ->sortByDesc('gross_profit')
+            ->values();
+
+        $netSales = $profitAnalysis->sum('net_sales');
+        $grossProfit = $profitAnalysis->sum('gross_profit');
         $topProfitItem = $profitAnalysis->first();
         $summary = [
-            'total_items' => $profitAnalysis->count(),
-            'total_revenue' => $profitAnalysis->sum('total_revenue'),
+            'transaction_count' => Transaction::query()->tap($completedInPeriod)->count(),
+            'gross_sales' => $profitAnalysis->sum('gross_sales'),
+            'sales_discount' => $profitAnalysis->sum('discount'),
+            'net_sales' => $netSales,
             'total_cost' => $profitAnalysis->sum('total_cost'),
-            'total_profit' => $profitAnalysis->sum('total_profit'),
-            'profit_margin' => $profitAnalysis->sum('total_revenue') > 0 
-                ? ($profitAnalysis->sum('total_profit') / $profitAnalysis->sum('total_revenue')) * 100 
-                : 0,
+            'gross_profit' => $grossProfit,
+            'profit_margin' => $netSales > 0 ? round($grossProfit / $netSales * 100, 2) : 0,
+            // Items sold without a purchase price: their whole price counts as profit, fill it in under Items
+            'items_missing_purchase_price' => $profitAnalysis->where('missing_purchase_price', 'Ya')->count(),
             'top_profit_item' => $topProfitItem ? [
                 'name' => $topProfitItem['item_name'],
                 'sku' => $topProfitItem['item_sku'],
-                'total_profit' => $topProfitItem['total_profit'],
+                'gross_profit' => $topProfitItem['gross_profit'],
                 'profit_margin' => $topProfitItem['profit_margin'],
             ] : null,
         ];
@@ -669,8 +784,4 @@ class ReportController extends Controller
             'data' => $profitAnalysis,
         ];
     }
-
-
-
 }
-

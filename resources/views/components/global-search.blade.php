@@ -13,9 +13,12 @@
         </button>
         <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="#" data-type="all">All</a></li>
+            @unless(auth()->user()->isKasir())
             <li><a class="dropdown-item" href="#" data-type="items">Items</a></li>
             <li><a class="dropdown-item" href="#" data-type="categories">Categories</a></li>
             <li><a class="dropdown-item" href="#" data-type="suppliers">Suppliers</a></li>
+            <li><a class="dropdown-item" href="#" data-type="stock-in">Stock In</a></li>
+            @endunless
             <li><a class="dropdown-item" href="#" data-type="transactions">Transactions</a></li>
             <li><a class="dropdown-item" href="#" data-type="barcodes">Barcodes</a></li>
         </ul>
@@ -214,21 +217,26 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
         
+        // Names come from user input (items, suppliers...): escape before putting them in HTML
+        const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
         const html = results.map(result => `
-            <div class="search-result-item" onclick="window.location.href='${result.url}'">
-                <div class="search-result-icon ${result.color}">
-                    <i class="${result.icon}"></i>
+            <div class="search-result-item" data-url="${esc(result.url)}">
+                <div class="search-result-icon ${esc(result.color)}">
+                    <i class="${esc(result.icon)}"></i>
                 </div>
                 <div class="search-result-content">
-                    <div class="search-result-title">${result.title}</div>
-                    <div class="search-result-subtitle">${result.subtitle}</div>
-                    <div class="search-result-description">${result.description}</div>
+                    <div class="search-result-title">${esc(result.title)}</div>
+                    <div class="search-result-subtitle">${esc(result.subtitle)}</div>
+                    <div class="search-result-description">${esc(result.description)}</div>
                 </div>
-                <div class="search-result-type">${result.type}</div>
+                <div class="search-result-type">${esc(result.type)}</div>
             </div>
         `).join('');
         
         searchResultsBody.innerHTML = html;
+        searchResultsBody.querySelectorAll('.search-result-item').forEach(el => {
+            el.addEventListener('click', () => { window.location.href = el.dataset.url; });
+        });
         showSearchResults();
     }
     

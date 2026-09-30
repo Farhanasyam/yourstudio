@@ -29,6 +29,19 @@
                     </div>
                 </div>
                 <div class="card-body px-0 pb-0">
+                    @if($stockAlert)
+                    {{-- Current stock state (not a stored notification): stays until the items are restocked --}}
+                    <div class="mx-4 mb-3 p-3 border-radius-lg d-flex flex-wrap align-items-center gap-3" style="background:#fff4ec;border-left:4px solid #f4645f">
+                        <div class="avatar avatar-sm bg-gradient-{{ $stockAlert['out_count'] > 0 ? 'danger' : 'warning' }}">
+                            <i class="fas fa-box-open text-white"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <h6 class="text-sm mb-0">{{ $stockAlert['title'] }}</h6>
+                            <p class="text-sm text-secondary mb-0">{{ $stockAlert['message'] }}</p>
+                        </div>
+                        <a href="{{ $stockAlert['action_url'] }}" class="btn btn-sm bg-gradient-primary mb-0">Lihat Barang</a>
+                    </div>
+                    @endif
                     @if($notifications->count() > 0)
                         <div class="table-responsive">
                             <table class="table table-flush" id="notifications-table">
@@ -86,6 +99,9 @@
                         <div class="d-flex justify-content-center">
                             {{ $notifications->links() }}
                         </div>
+                    @elseif($stockAlert)
+                        {{-- The stock alert above is the only thing to show: no "nothing here" message under it --}}
+                        <p class="text-sm text-secondary text-center pb-4 mb-0">Tidak ada notifikasi lain.</p>
                     @else
                         <div class="text-center py-4">
                             <i class="fa fa-bell-slash fa-3x text-secondary mb-3"></i>

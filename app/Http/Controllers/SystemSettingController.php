@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SystemSetting;
+use App\Support\InvoiceSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
@@ -11,8 +12,8 @@ class SystemSettingController extends Controller
 {
     public function index()
     {
-        // Group settings by their group
-        $settings = SystemSetting::all()->groupBy('group');
+        // Group settings by their group. Invoice texts have their own Super Admin page.
+        $settings = SystemSetting::where('group', '!=', InvoiceSettings::GROUP)->get()->groupBy('group');
         
         return view('pages.settings.index', compact('settings'));
     }
@@ -31,8 +32,10 @@ class SystemSettingController extends Controller
         }
 
         foreach ($request->settings as $key => $value) {
-            $setting = SystemSetting::where('key', $key)->first();
-            
+            $setting = SystemSetting::where('key', $key)
+                ->where('group', '!=', InvoiceSettings::GROUP)
+                ->first();
+
             if ($setting) {
                 // Handle boolean values from checkboxes
                 if ($setting->type === 'boolean') {

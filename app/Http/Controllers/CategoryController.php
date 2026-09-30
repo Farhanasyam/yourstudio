@@ -37,7 +37,7 @@ class CategoryController extends Controller
             }
         }
         
-        $categories = $query->orderBy('name')->paginate(15);
+        $categories = $query->orderBy('name')->paginate(15)->withQueryString();
         
         if ($request->ajax()) {
             return response()->json([

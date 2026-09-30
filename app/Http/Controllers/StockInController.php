@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\StockIn;
 use App\Models\StockInDetail;
+use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\Item;
 use Illuminate\Http\Request;
@@ -21,7 +22,8 @@ class StockInController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
-                $q->where('notes', 'like', "%{$search}%")
+                $q->where('transaction_code', 'like', "%{$search}%")
+                  ->orWhere('notes', 'like', "%{$search}%")
                   ->orWhereHas('supplier', function($supplierQuery) use ($search) {
                       $supplierQuery->where('name', 'like', "%{$search}%");
                   })
@@ -53,7 +55,7 @@ class StockInController extends Controller
             $query->where('status', $request->status);
         }
         
-        $stockIns = $query->orderBy('created_at', 'desc')->paginate(15);
+        $stockIns = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
         
         // Get suppliers for filter
         $suppliers = Supplier::orderBy('name')->get();
@@ -126,7 +128,9 @@ class StockInController extends Controller
                 $item = Item::find($itemData['item_id']);
                 $item->stock_quantity += $itemData['quantity'];
                 $item->purchase_price = $itemData['purchase_price']; // Update last purchase price
-                $item->save();
+                // Items without a supplier take the one they were bought from (keeps Items > filter Supplier right)
+                $item->supplier_id = $item->supplier_id ?? $request->supplier_id;
+                $item->stockMovementAs('stock_in', $stockIn)->save();
             }
 
             DB::commit();
@@ -170,13 +174,12 @@ class StockInController extends Controller
         try {
             DB::beginTransaction();
 
-            // Reverse previous stock changes. Stock may dip temporarily here because the
-            // new quantities are added back below; the final result is checked before commit.
-            $previousItemIds = $stockIn->details->pluck('item_id')->all();
+            // Net stock change per item (new quantities minus the old ones), applied once per item
+            // below so the kartu stok shows a single line per item for this edit.
+            $stockChange = [];
+            $lastPrice = [];
             foreach ($stockIn->details as $detail) {
-                $item = Item::find($detail->item_id);
-                $item->stock_quantity -= $detail->quantity;
-                $item->save();
+                $stockChange[$detail->item_id] = ($stockChange[$detail->item_id] ?? 0) - $detail->quantity;
             }
 
             // Delete old details
@@ -208,20 +211,29 @@ class StockInController extends Controller
                     'subtotal' => $subtotal,
                 ]);
 
-                // Update item stock
-                $item = Item::find($itemData['item_id']);
-                $item->stock_quantity += $itemData['quantity'];
-                $item->purchase_price = $itemData['purchase_price'];
-                $item->save();
+                $stockChange[$itemData['item_id']] = ($stockChange[$itemData['item_id']] ?? 0) + $itemData['quantity'];
+                $lastPrice[$itemData['item_id']] = $itemData['purchase_price'];
             }
 
-            // Reducing a stock-in below what has already been sold would leave negative stock
-            $affectedIds = array_merge($previousItemIds, array_column($request->items, 'item_id'));
-            $negative = Item::whereIn('id', $affectedIds)->where('stock_quantity', '<', 0)->pluck('name');
-            if ($negative->isNotEmpty()) {
+            $negative = [];
+            foreach (Item::whereIn('id', array_keys($stockChange))->lockForUpdate()->get() as $item) {
+                $item->stock_quantity += $stockChange[$item->id];
+                // Reducing a stock-in below what has already been sold would leave negative stock
+                if ($item->stock_quantity < 0) {
+                    $negative[] = $item->name;
+                }
+                if (isset($lastPrice[$item->id])) {
+                    $item->purchase_price = $lastPrice[$item->id];
+                    // Items without a supplier take the one they were bought from (keeps Items > filter Supplier right)
+                    $item->supplier_id = $item->supplier_id ?? $request->supplier_id;
+                }
+                $item->stockMovementAs('stock_in_edit', $stockIn)->save();
+            }
+
+            if ($negative) {
                 DB::rollBack();
                 return redirect()->back()->withInput()
-                    ->with('error', 'Perubahan ditolak: stok akan minus untuk ' . $negative->implode(', ') . ' (barang sudah terjual).');
+                    ->with('error', 'Perubahan ditolak: stok akan minus untuk ' . implode(', ', $negative) . ' (barang sudah terjual).');
             }
 
             DB::commit();
@@ -246,7 +258,7 @@ class StockInController extends Controller
                         ->with('error', "Stock In tidak dapat dihapus: stok {$item->name} tinggal {$item->stock_quantity}, sedangkan yang akan dikurangi {$detail->quantity} (barang sudah terjual).");
                 }
                 $item->stock_quantity -= $detail->quantity;
-                $item->save();
+                $item->stockMovementAs('stock_in_delete', $stockIn)->save();
             }
 
             // Delete details first
@@ -254,6 +266,7 @@ class StockInController extends Controller
             
             // Delete stock in
             $stockIn->delete();
+            StockMovement::detachReference(StockIn::class, [$stockIn->id]);
 
             DB::commit();
             return redirect()->route('stock-in.index')->with('success', 'Stock In deleted successfully.');

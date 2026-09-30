@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,11 +10,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Transaction extends Model
 {
-    use HasFactory;
+    use HasFactory, Auditable;
 
     protected $fillable = [
         'transaction_code',
         'cashier_id',
+        'shift_id',
         'transaction_date',
         'subtotal',
         'discount_amount',
@@ -27,6 +29,11 @@ class Transaction extends Model
         'client_uuid',
         'is_offline',
         'needs_review',
+        'customer_name',
+        'cancelled_at',
+        'cancelled_by',
+        'cancel_reason',
+        'payment_status',
     ];
 
     /**
@@ -51,7 +58,16 @@ class Transaction extends Model
         'change_amount' => 'decimal:2',
         'is_offline' => 'boolean',
         'needs_review' => 'boolean',
+        'cancelled_at' => 'datetime',
     ];
+
+    /** Every sale is already in the transaction history; the audit log records changes to it and deletions */
+    protected array $auditEvents = ['updated', 'deleted'];
+
+    protected function auditEvent(string $event): string
+    {
+        return $event === 'updated' && $this->wasChanged('status') && $this->status === 'cancelled' ? 'cancelled' : $event;
+    }
 
     /**
      * The relationships that should always be loaded.
@@ -85,12 +101,25 @@ class Transaction extends Model
     /**
      * Relasi ke kasir (User)
      */
+    public function shift(): BelongsTo
+    {
+        return $this->belongsTo(CashShift::class, 'shift_id');
+    }
+
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_id')->withDefault([
             'name' => 'Kasir tidak ditemukan',
             'id' => null
         ]);
+    }
+
+    /**
+     * Who cancelled the sale (admin / super admin)
+     */
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     /**

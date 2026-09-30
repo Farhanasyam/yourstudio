@@ -46,6 +46,7 @@ class AllPagesTest extends TestCase
             'user' => $kasir->id,
             'id' => DB::table('notifications')->value('id') ?? 'none',
             'key' => 'store_name',
+            'shift' => DB::table('cash_shifts')->value('id') ?? 'none',
         ];
 
         foreach (['superadmin' => $super, 'admin' => $admin, 'kasir' => $kasir] as $role => $user) {

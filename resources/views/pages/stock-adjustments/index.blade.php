@@ -8,6 +8,20 @@
     <div class="container-fluid py-4">
         <div class="row">
             <div class="col-12">
+                @php
+                    $filters = [
+                        ['name' => 'type', 'label' => 'Type', 'type' => 'select', 'options' => ['increase' => 'Increase', 'decrease' => 'Decrease']],
+                        ['name' => 'reason', 'label' => 'Reason', 'type' => 'select', 'options' => ['damaged' => 'Damaged', 'expired' => 'Expired', 'lost' => 'Lost', 'found' => 'Found', 'correction' => 'Correction', 'other' => 'Other']],
+                        ['name' => 'start_date', 'label' => 'Start Date', 'type' => 'date'],
+                        ['name' => 'end_date', 'label' => 'End Date', 'type' => 'date'],
+                    ];
+                @endphp
+
+                <x-search-form
+                    placeholder="Search adjustments by code, item, SKU, user, or notes..."
+                    :filters="$filters"
+                    :showFilters="true" />
+
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
@@ -116,6 +130,9 @@
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+                    <div class="card-footer d-flex justify-content-center" id="paginationContainer">
+                        {{ $stockAdjustments->links() }}
                     </div>
                 </div>
             </div>

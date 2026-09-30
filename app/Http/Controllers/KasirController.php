@@ -6,9 +6,11 @@ use App\Models\Transaction;
 use App\Models\TransactionItem;
 use App\Models\Item;
 use App\Models\Barcode;
+use App\Models\CashShift;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\SystemSetting;
+use App\Support\InvoiceSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -26,7 +28,10 @@ class KasirController extends Controller
      */
     public function index()
     {
-        return view('pages.kasir.index');
+        return view('pages.kasir.index', [
+            'openShift' => CashShift::openFor(Auth::id()),
+            'requireShift' => (bool) SystemSetting::get('require_cash_shift', false),
+        ]);
     }
 
     /**
@@ -131,7 +136,7 @@ class KasirController extends Controller
         $items = Item::where('is_active', true)
             ->with(['barcodes:item_id,barcode_value'])
             ->orderBy('name')
-            ->get(['id', 'name', 'barcode', 'selling_price', 'stock_quantity', 'unit'])
+            ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'stock_quantity', 'unit'])
             ->map(function ($item) {
                 $codes = $item->barcodes->pluck('barcode_value');
                 if ($item->barcode) {
@@ -140,6 +145,7 @@ class KasirController extends Controller
                 return [
                     'id' => $item->id,
                     'name' => $item->name,
+                    'sku' => $item->sku,
                     'price' => (float) $item->selling_price,
                     'stock' => (int) $item->stock_quantity,
                     'unit' => $item->unit,
@@ -149,7 +155,7 @@ class KasirController extends Controller
 
         $settings = SystemSetting::whereIn('key', [
             'store_name', 'store_address', 'store_phone', 'store_instagram',
-            'receipt_header', 'receipt_footer', 'auto_print_receipt',
+            'receipt_header', 'receipt_footer', 'auto_print_receipt', 'max_discount_percent',
         ])->pluck('value', 'key');
 
         return response()->json([
@@ -196,6 +202,8 @@ class KasirController extends Controller
                 'offline' => 'nullable|boolean',
                 'transaction_code' => ['nullable', 'string', 'max:50', 'regex:/^OFF-[A-Z0-9-]+$/'],
                 'created_at' => 'nullable|date',
+                'discount_amount' => 'nullable|numeric|min:0',
+                'customer_name' => 'nullable|string|max:100',
             ]);
 
             // Same sale sent again (retry, or queue sync after a response that got lost)
@@ -210,6 +218,16 @@ class KasirController extends Controller
             }
 
             $offline = $request->boolean('offline');
+
+            // The sale goes into the cashier's open shift. Offline sales already happened, so they
+            // are accepted even when the store requires a shift.
+            $shift = CashShift::openFor(Auth::id());
+            if (!$shift && !$offline && SystemSetting::get('require_cash_shift', false)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Buka shift terlebih dahulu (menu Shift Kasir) sebelum menyimpan transaksi.',
+                ], 422);
+            }
 
             // Merge duplicate lines so stock is checked against the combined quantity
             $quantities = [];
@@ -229,7 +247,7 @@ class KasirController extends Controller
                 $items = Item::whereIn('id', array_keys($quantities))
                     ->when(!$offline, fn ($q) => $q->where('is_active', true))
                     ->lockForUpdate()
-                    ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'stock_quantity', 'minimum_stock', 'unit'])
+                    ->get(['id', 'name', 'sku', 'barcode', 'purchase_price', 'selling_price', 'stock_quantity', 'minimum_stock', 'unit'])
                     ->keyBy('id');
 
                 $total = 0;
@@ -276,6 +294,34 @@ class KasirController extends Controller
                     $total += $unitPrice * $qty;
                 }
 
+                // Discount on the whole sale, in rupiah. Kasir are capped by the "Maksimal Diskon Kasir" setting.
+                $subtotal = $total;
+                $discount = round((float) ($request->discount_amount ?? 0));
+                if ($discount > $subtotal) {
+                    if (!$offline) {
+                        DB::rollBack();
+                        return response()->json(['success' => false, 'message' => 'Diskon tidak boleh lebih besar dari subtotal'], 422);
+                    }
+                    $issues[] = 'Diskon Rp ' . number_format($discount, 0, ',', '.') . ' melebihi subtotal, dipotong menjadi subtotal';
+                    $discount = $subtotal;
+                }
+                if ($discount > 0 && Auth::user()->isKasir()) {
+                    $maxPercent = (float) SystemSetting::get('max_discount_percent', 100);
+                    $maxDiscount = floor($subtotal * $maxPercent / 100);
+                    if ($discount > $maxDiscount) {
+                        if (!$offline) {
+                            DB::rollBack();
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'Diskon maksimal kasir ' . rtrim(rtrim(number_format($maxPercent, 2, ',', ''), '0'), ',') . '% (Rp ' . number_format($maxDiscount, 0, ',', '.') . ')'
+                            ], 422);
+                        }
+                        // Already given to the customer: record it, but let an admin check it
+                        $issues[] = 'Diskon Rp ' . number_format($discount, 0, ',', '.') . ' melebihi batas kasir Rp ' . number_format($maxDiscount, 0, ',', '.');
+                    }
+                }
+                $total = $subtotal - $discount;
+
                 $paid = (float) ($request->paid_amount ?? $total);
                 if ($paid < $total) {
                     if (!$offline) {
@@ -319,14 +365,16 @@ class KasirController extends Controller
                     'transaction_code' => $transactionCode,
                     'client_uuid' => $request->client_uuid,
                     'transaction_date' => $transactionDate,
-                    'subtotal' => $total,
-                    'discount_amount' => 0,
+                    'subtotal' => $subtotal,
+                    'discount_amount' => $discount,
                     'tax_amount' => 0,
                     'total_amount' => $total,
                     'paid_amount' => $paid,
                     'change_amount' => max(0, $paid - $total),
                     'payment_method' => $paymentMethod,
                     'cashier_id' => Auth::id(),
+                    'shift_id' => $shift?->id,
+                    'customer_name' => $request->filled('customer_name') ? trim($request->customer_name) : null,
                     'status' => 'completed',
                     'is_offline' => $offline,
                     'needs_review' => !empty($issues),
@@ -348,11 +396,12 @@ class KasirController extends Controller
                         'barcode_scanned' => '',
                         'quantity' => $qty,
                         'unit_price' => $unitPrices[$itemId],
+                        'cost_price' => $item->purchase_price ?? 0,
                         'discount_per_item' => 0,
                         'subtotal' => $unitPrices[$itemId] * $qty
                     ]);
 
-                    $item->decrement('stock_quantity', $qty);
+                    $item->stockMovementAs('sale', $transaction)->decrement('stock_quantity', $qty);
                     if ($item->barcode) {
                         Cache::forget('kasir_barcode_' . $item->barcode);
                     }
@@ -479,139 +528,26 @@ class KasirController extends Controller
      */
     private function convertPaymentMethod($method)
     {
+        // The kasir page sends cash/card/transfer/qris; older labels are still accepted
         $methodMap = [
-            'Tunai' => 'cash',
-            'Cash' => 'cash',
-            'Kartu' => 'card',
-            'Card' => 'card',
-            'Transfer' => 'transfer',
-            'QRIS' => 'qris',
-            'Qris' => 'qris'
+            'tunai' => 'cash',
+            'cash' => 'cash',
+            'kartu' => 'card',
+            'card' => 'card',
+            'transfer' => 'transfer',
+            'qris' => 'qris',
         ];
 
-        return $methodMap[$method] ?? 'cash';
-    }
-
-    /**
-     * Test connection method
-     */
-    public function testConnection()
-    {
-        try {
-            // Test database connection
-            $itemCount = Item::count();
-            $barcodeCount = Barcode::count();
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Connection test successful',
-                'data' => [
-                    'items_count' => $itemCount,
-                    'barcodes_count' => $barcodeCount,
-                    'timestamp' => now()->toISOString()
-                ]
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Connection test failed: ' . $e->getMessage(),
-                'error' => $e->getTraceAsString()
-            ], 500);
-        }
-    }
-
-    /**
-     * Test transaction model
-     */
-    public function testTransactionModel()
-    {
-        try {
-            // Test if Transaction model can be instantiated
-            $transaction = new Transaction();
-            
-            // Test if table exists and is accessible
-            $tableExists = \Schema::hasTable('transactions');
-            
-            // Test if we can query the table
-            $transactionCount = Transaction::count();
-            
-            // Test if we can create a simple record
-            $testTransaction = Transaction::create([
-                'transaction_code' => 'TEST-' . time(),
-                'transaction_date' => now(),
-                'subtotal' => 1000,
-                'discount_amount' => 0,
-                'tax_amount' => 0,
-                'total_amount' => 1000,
-                'paid_amount' => 1000,
-                'change_amount' => 0,
-                'payment_method' => 'cash',
-                'cashier_id' => Auth::id(),
-                'status' => 'completed'
-            ]);
-            
-            // Delete test record
-            $testTransaction->delete();
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Transaction model test successful',
-                'data' => [
-                    'table_exists' => $tableExists,
-                    'transaction_count' => $transactionCount,
-                    'model_instantiated' => true,
-                    'test_create_delete' => true
-                ]
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Transaction model test failed: ' . $e->getMessage(),
-                'error' => $e->getTraceAsString()
-            ], 500);
-        }
-    }
-
-    /**
-     * Test search method
-     */
-    public function testSearch()
-    {
-        try {
-            // Test with a sample barcode
-            $sampleItem = Item::where('is_active', true)->first();
-            
-            if ($sampleItem) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Test search successful',
-                    'sample_item' => [
-                        'id' => $sampleItem->id,
-                        'name' => $sampleItem->name,
-                        'barcode' => $sampleItem->barcode,
-                        'stock' => $sampleItem->stock_quantity
-                    ]
-                ]);
-            } else {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No active items found in database'
-                ], 404);
-            }
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Test search failed: ' . $e->getMessage(),
-                'error' => $e->getTraceAsString()
-            ], 500);
-        }
+        return $methodMap[strtolower(trim((string) $method))] ?? 'cash';
     }
 
     /**
      * Display receipt for a transaction
      */
-public function receipt(Transaction $transaction, Request $request)
+    public function receipt(Transaction $transaction, Request $request)
     {
+        $this->ensureCanView($transaction);
+
         try {
             $transaction->load([
                 'transactionItems:id,transaction_id,item_name,quantity,unit_price,subtotal',
@@ -633,6 +569,75 @@ public function receipt(Transaction $transaction, Request $request)
             
             return redirect()->route('kasir.index')
                 ->with('error', 'Gagal menampilkan struk: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Printable A4 invoice for a transaction. Texts come from Pengaturan Invoice (Super Admin),
+     * store details from System Settings.
+     */
+    public function invoice(Transaction $transaction)
+    {
+        $this->ensureCanView($transaction);
+
+        $transaction->load([
+            'transactionItems:id,transaction_id,item_name,quantity,unit_price,subtotal',
+            'cashier:id,name'
+        ]);
+
+        $store = SystemSetting::whereIn('key', ['store_name', 'store_address', 'store_phone', 'store_instagram'])
+            ->pluck('value', 'key');
+        $invoice = InvoiceSettings::values();
+
+        $prefix = $invoice['invoice_number_prefix'];
+        $invoiceNumber = ($prefix !== '' ? $prefix . '/' : '')
+            . $transaction->transaction_date->format('Ymd') . '/'
+            . str_pad($transaction->id, 6, '0', STR_PAD_LEFT);
+
+        return view('pages.kasir.invoice', compact('transaction', 'store', 'invoice', 'invoiceNumber'));
+    }
+
+    /**
+     * Invoice page: change the payment status (LUNAS / BELUM LUNAS, only what the invoice shows)
+     * and/or the payment method (corrects the sale, so reports per method follow).
+     * Non-cash payments are always for the exact amount, so switching to one sets paid = total, no change.
+     */
+    public function updateInvoicePayment(Request $request, Transaction $transaction)
+    {
+        $this->ensureCanView($transaction);
+
+        $request->validate([
+            'payment_status' => 'required_without:payment_method|in:paid,unpaid',
+            'payment_method' => 'required_without:payment_status|in:cash,card,transfer,qris',
+        ]);
+
+        if ($transaction->status === 'cancelled') {
+            return response()->json(['success' => false, 'message' => 'Transaksi sudah dibatalkan.'], 422);
+        }
+
+        $changes = $request->only(['payment_status', 'payment_method']);
+        if (($changes['payment_method'] ?? 'cash') !== 'cash') {
+            $changes['paid_amount'] = $transaction->total_amount;
+            $changes['change_amount'] = 0;
+        }
+        $transaction->update($changes);
+
+        return response()->json([
+            'success' => true,
+            'payment_status' => $transaction->payment_status,
+            'payment_method' => $transaction->payment_method,
+            'paid_amount' => (float) $transaction->paid_amount,
+            'change_amount' => (float) $transaction->change_amount,
+        ]);
+    }
+
+    /**
+     * Kasir may only see their own sales (same rule as Transaction History).
+     */
+    private function ensureCanView(Transaction $transaction): void
+    {
+        if (Auth::user()->isKasir() && (int) $transaction->cashier_id !== (int) Auth::id()) {
+            abort(404);
         }
     }
 }

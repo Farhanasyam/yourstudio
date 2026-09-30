@@ -25,7 +25,7 @@
                 @endphp
                 
                 <x-search-form 
-                    placeholder="Search transactions by number, customer name, phone, cashier, or items..." 
+                    placeholder="Search transactions by code, cashier, or item..." 
                     :filters="$filters" 
                     :showFilters="true" />
             </div>

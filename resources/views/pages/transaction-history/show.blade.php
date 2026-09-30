@@ -24,18 +24,56 @@
                                     <a href="/kasir/receipt/{{ $transaction->id }}?copy=1" target="_blank" class="btn bg-gradient-warning btn-sm mb-0">
                                         <i class="fas fa-copy me-1"></i> Cetak Ulang
                                     </a>
+                                    <a href="{{ route('kasir.invoice', $transaction->id) }}" target="_blank" class="btn bg-gradient-dark btn-sm mb-0">
+                                        <i class="fas fa-file-invoice me-1"></i> Cetak Invoice
+                                    </a>
+                                    @if($transaction->status === 'completed' && !auth()->user()->isKasir())
+                                    <form action="{{ route('transaction-history.cancel', $transaction->id) }}" method="POST" class="d-inline" id="cancelTransactionForm">
+                                        @csrf
+                                        <input type="hidden" name="cancel_reason" id="cancelReasonInput">
+                                        <button type="button" class="btn btn-outline-danger btn-sm mb-0" onclick="confirmCancelTransaction()">
+                                            <i class="fas fa-ban me-1"></i> Batalkan Transaksi
+                                        </button>
+                                    </form>
+                                    @endif
                                 </div>
                             </div>
                         </div>
                     </div>
                     <div class="card-body">
                         @if(session('success'))
-                            <div class="alert alert-success">
+                            <div class="alert alert-success text-white">
                                 <i class="fas fa-check-circle me-2"></i>
                                 {{ session('success') }}
                             </div>
                         @endif
-                        
+                        @if(session('error'))
+                            <div class="alert alert-danger text-white">
+                                <i class="fas fa-exclamation-circle me-2"></i>
+                                {{ session('error') }}
+                            </div>
+                        @endif
+                        @error('cancel_reason')
+                            <div class="alert alert-danger text-white">{{ $message }}</div>
+                        @enderror
+
+                        @if($transaction->status === 'cancelled')
+                            <div class="alert alert-danger text-white">
+                                <i class="fas fa-ban me-2"></i>
+                                <strong>Transaksi dibatalkan</strong>
+                                @if($transaction->cancelled_at)
+                                    pada {{ $transaction->cancelled_at->format('d/m/Y H:i') }}
+                                @endif
+                                @if($transaction->cancelledBy)
+                                    oleh {{ $transaction->cancelledBy->name }}
+                                @endif
+                                @if($transaction->cancel_reason)
+                                    <br>Alasan: {{ $transaction->cancel_reason }}
+                                @endif
+                                <br><span class="text-sm">Stok barang sudah dikembalikan. Transaksi ini tidak dihitung di laporan penjualan.</span>
+                            </div>
+                        @endif
+
                         <div class="row">
                             <!-- Transaction Info -->
                             <div class="col-md-6">
@@ -72,6 +110,16 @@
                                         </p>
                                     </div>
                                 </div>
+                                @if($transaction->customer_name)
+                                <div class="row">
+                                    <div class="col-4">
+                                        <p class="text-sm font-weight-bold mb-1">Pelanggan:</p>
+                                    </div>
+                                    <div class="col-8">
+                                        <p class="text-sm mb-1">{{ $transaction->customer_name }}</p>
+                                    </div>
+                                </div>
+                                @endif
                                 <div class="row">
                                     <div class="col-4">
                                         <p class="text-sm font-weight-bold mb-1">Status:</p>
@@ -83,9 +131,10 @@
                                                 'pending' => 'bg-gradient-warning',
                                                 'cancelled' => 'bg-gradient-danger'
                                             ];
+                                            $statusLabels = ['completed' => 'Selesai', 'pending' => 'Pending', 'cancelled' => 'Dibatalkan'];
                                         @endphp
                                         <span class="badge badge-sm {{ $statusColors[$transaction->status] ?? 'bg-gradient-secondary' }}">
-                                            {{ ucfirst($transaction->status) }}
+                                            {{ $statusLabels[$transaction->status] ?? ucfirst($transaction->status) }}
                                         </span>
                                     </div>
                                 </div>
@@ -243,3 +292,28 @@
         </div>
     </div>
 @endsection
+
+@push('js')
+<script>
+    function confirmCancelTransaction() {
+        Swal.fire({
+            title: 'Batalkan transaksi?',
+            html: 'Transaksi <b>{{ $transaction->transaction_code }}</b> akan ditandai <b>dibatalkan</b>, stok barang dikembalikan, dan tidak dihitung di laporan.<br><br>Tuliskan alasannya:',
+            input: 'text',
+            inputPlaceholder: 'Contoh: barang dikembalikan pelanggan',
+            inputAttributes: { maxlength: 255 },
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ya, batalkan',
+            cancelButtonText: 'Tidak',
+            reverseButtons: true,
+            inputValidator: (value) => !value.trim() ? 'Alasan wajib diisi' : undefined
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+            document.getElementById('cancelReasonInput').value = result.value.trim();
+            document.getElementById('cancelTransactionForm').submit();
+        });
+    }
+</script>
+@endpush

@@ -32,6 +32,13 @@ class ItemController extends Controller
                   })
                   ->orWhereHas('supplier', function($supplierQuery) use ($search) {
                       $supplierQuery->where('name', 'like', "%{$search}%");
+                  })
+                  // Supplier it was bought from in Stock In, and extra barcodes
+                  ->orWhereHas('stockInDetails.stockIn.supplier', function($supplierQuery) use ($search) {
+                      $supplierQuery->where('name', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('allBarcodes', function($barcodeQuery) use ($search) {
+                      $barcodeQuery->where('barcode_value', 'like', "%{$search}%");
                   });
             });
         }
@@ -41,9 +48,13 @@ class ItemController extends Controller
             $query->where('category_id', $request->category_id);
         }
         
-        // Filter by supplier
+        // Filter by supplier: the item's own supplier or any supplier it was bought from in Stock In
         if ($request->filled('supplier_id')) {
-            $query->where('supplier_id', $request->supplier_id);
+            $supplierId = $request->supplier_id;
+            $query->where(function ($q) use ($supplierId) {
+                $q->where('supplier_id', $supplierId)
+                  ->orWhereHas('stockInDetails.stockIn', fn ($s) => $s->where('supplier_id', $supplierId));
+            });
         }
         
         // Filter by stock status
@@ -74,7 +85,7 @@ class ItemController extends Controller
             $query->where('is_active', (int) $request->input('is_active'));
         }
         
-        $items = $query->orderBy('name')->paginate(15);
+        $items = $query->orderBy('name')->paginate(15)->withQueryString();
         
         // Get categories and suppliers for filters
         $categories = Category::orderBy('name')->get();
@@ -172,7 +183,7 @@ class ItemController extends Controller
         if ($request->has('is_active')) {
             $data['is_active'] = $request->boolean('is_active');
         }
-        $item->update($data);
+        $item->stockMovementAs('item_edit', null, 'Stok diubah lewat form Edit Barang')->update($data);
 
         return redirect()->route('items.index')->with('success', 'Item updated successfully.');
     }

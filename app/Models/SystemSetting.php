@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class SystemSetting extends Model
 {
-    use HasFactory;
+    use HasFactory, Auditable;
 
     protected $fillable = [
         'key',
@@ -19,23 +21,42 @@ class SystemSetting extends Model
         'is_public'
     ];
 
+    public function auditLabel(): string
+    {
+        return $this->label ?: $this->key;
+    }
+
+    protected static function booted()
+    {
+        // get() caches each setting; saving or deleting through the model clears it.
+        // (A raw query builder update skips this, so change settings through the model.)
+        $forget = fn (self $setting) => Cache::forget('setting.' . $setting->key);
+        static::saved($forget);
+        static::deleted($forget);
+    }
+
     public static function get($key, $default = null)
     {
-        $setting = static::where('key', $key)->first();
-        
-        if (!$setting) {
+        // Cached as [type, value]; false marks "no such setting" so that isn't queried again either
+        $row = Cache::rememberForever('setting.' . $key, function () use ($key) {
+            $setting = static::where('key', $key)->first(['type', 'value']);
+            return $setting ? [$setting->type, $setting->value] : false;
+        });
+
+        if ($row === false) {
             return $default;
         }
 
-        switch ($setting->type) {
+        [$type, $value] = $row;
+        switch ($type) {
             case 'boolean':
-                return filter_var($setting->value, FILTER_VALIDATE_BOOLEAN);
+                return filter_var($value, FILTER_VALIDATE_BOOLEAN);
             case 'number':
-                return is_numeric($setting->value) ? (float) $setting->value : $default;
+                return is_numeric($value) ? (float) $value : $default;
             case 'json':
-                return json_decode($setting->value, true);
+                return json_decode($value, true);
             default:
-                return $setting->value;
+                return $value;
         }
     }
 

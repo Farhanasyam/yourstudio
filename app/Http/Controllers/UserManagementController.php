@@ -49,7 +49,7 @@ class UserManagementController extends Controller
             });
         }
 
-        $users = $query->with('approvedBy')->latest()->paginate(10);
+        $users = $query->with('approvedBy')->latest()->paginate(10)->withQueryString();
 
         return view('pages.user-management.index', compact('users'));
     }

@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
+use App\Models\Item;
+use App\Models\StockMovement;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -47,10 +51,10 @@ class TransactionHistoryController extends Controller
 
         // Search by transaction code
         if ($request->filled('search')) {
-            $query->where('transaction_code', 'LIKE', '%' . $request->search . '%');
+            $this->applySearch($query, $request->search);
         }
 
-        $transactions = $query->paginate(20);
+        $transactions = $query->paginate(20)->withQueryString();
 
         // Statistics
         $stats = $this->getStatistics($user);
@@ -106,9 +110,10 @@ class TransactionHistoryController extends Controller
 
                     if ($transaction) {
                         DB::transaction(function () use ($transaction) {
-                            $this->restoreStock($transaction->id);
+                            $this->restoreStock($transaction);
                             DB::table('transaction_items')->where('transaction_id', $transaction->id)->delete();
                             $transaction->delete();
+                            StockMovement::detachReference(Transaction::class, [$transaction->id]);
                         });
                         $deletedCount++;
                     } else {
@@ -176,6 +181,9 @@ class TransactionHistoryController extends Controller
                 $this->restoreStock();
                 DB::table('transaction_items')->delete();
                 DB::table('transactions')->delete();
+                StockMovement::detachReference(Transaction::class);
+                // A raw delete skips the model events, so write the audit entry here
+                AuditLog::record('deleted_all', "Menghapus semua transaksi ({$totalTransactions} transaksi)");
             });
 
             // Reset auto-increment counters
@@ -198,20 +206,21 @@ class TransactionHistoryController extends Controller
 
     /**
      * Put the quantities of completed sales back into item stock.
-     * Pass a transaction id to restore a single transaction, or null for all of them.
+     * Pass a transaction to restore a single transaction, or null for all of them.
      */
-    private function restoreStock($transactionId = null)
+    private function restoreStock(?Transaction $transaction = null)
     {
         $sold = DB::table('transaction_items')
             ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
             ->where('transactions.status', 'completed')
-            ->when($transactionId, fn ($q) => $q->where('transactions.id', $transactionId))
+            ->when($transaction, fn ($q) => $q->where('transactions.id', $transaction->id))
             ->groupBy('transaction_items.item_id')
             ->select('transaction_items.item_id', DB::raw('SUM(transaction_items.quantity) as qty'))
-            ->get();
+            ->pluck('qty', 'item_id');
 
-        foreach ($sold as $row) {
-            DB::table('items')->where('id', $row->item_id)->increment('stock_quantity', (int) $row->qty);
+        $note = $transaction ? null : 'Semua transaksi dihapus';
+        foreach (Item::whereIn('id', $sold->keys())->lockForUpdate()->get() as $item) {
+            $item->stockMovementAs('sale_delete', $transaction, $note)->increment('stock_quantity', (int) $sold[$item->id]);
         }
     }
 
@@ -270,7 +279,7 @@ class TransactionHistoryController extends Controller
         }
 
         if ($request->filled('search')) {
-            $query->where('transaction_code', 'LIKE', '%' . $request->search . '%');
+            $this->applySearch($query, $request->search);
         }
 
         $transactions = $query->get();
@@ -351,5 +360,69 @@ class TransactionHistoryController extends Controller
             'success' => true,
             'data' => $transactions
         ]);
+    }
+
+    /**
+     * Cancel (void/refund) a completed sale: the items go back into stock, the sale stays in the
+     * history as "cancelled" with who, when and why, and drops out of every sales figure.
+     * Admin / Super Admin only (route middleware).
+     */
+    public function cancel(Request $request, Transaction $transaction)
+    {
+        $request->validate([
+            'cancel_reason' => 'required|string|max:255',
+        ], [
+            'cancel_reason.required' => 'Alasan pembatalan wajib diisi.',
+        ]);
+
+        $result = DB::transaction(function () use ($request, $transaction) {
+            // Lock the sale so two admins can't cancel it (and return the stock) twice
+            $locked = Transaction::whereKey($transaction->id)->lockForUpdate()->first();
+            if (!$locked || $locked->status !== 'completed') {
+                return false;
+            }
+
+            $quantities = $locked->transactionItems()->get(['item_id', 'quantity'])
+                ->groupBy('item_id')->map->sum('quantity');
+            $items = Item::whereIn('id', $quantities->keys())->lockForUpdate()->get();
+            foreach ($items as $item) {
+                $item->stockMovementAs('sale_cancel', $locked, trim($request->cancel_reason))
+                    ->increment('stock_quantity', $quantities[$item->id]);
+                // The kasir caches barcode lookups (with stock) for a few seconds
+                Cache::forget('kasir_barcode_' . $item->barcode);
+                foreach ($item->allBarcodes()->pluck('barcode_value') as $code) {
+                    Cache::forget('kasir_barcode_' . $code);
+                }
+            }
+
+            $locked->update([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancelled_by' => Auth::id(),
+                'cancel_reason' => trim($request->cancel_reason),
+            ]);
+            return true;
+        });
+
+        if (!$result) {
+            return redirect()->route('transaction-history.show', $transaction->id)
+                ->with('error', 'Hanya transaksi yang sudah selesai yang bisa dibatalkan.');
+        }
+
+        return redirect()->route('transaction-history.show', $transaction->id)
+            ->with('success', "Transaksi {$transaction->transaction_code} dibatalkan dan stok barang sudah dikembalikan.");
+    }
+
+    /**
+     * Search by transaction code, cashier name or the name/SKU of a sold item.
+     */
+    private function applySearch($query, string $search): void
+    {
+        $query->where(function ($q) use ($search) {
+            $q->where('transaction_code', 'like', "%{$search}%")
+              ->orWhere('customer_name', 'like', "%{$search}%")
+              ->orWhereHas('cashier', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+              ->orWhereHas('transactionItems', fn ($i) => $i->where('item_name', 'like', "%{$search}%")->orWhere('item_sku', 'like', "%{$search}%"));
+        });
     }
 }

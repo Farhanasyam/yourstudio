@@ -49,13 +49,9 @@
                         @include('pages.suppliers.partials.table')
                     </div>
                     
-                    @if($suppliers->hasPages())
-                        <div class="card-footer">
-                            <div class="d-flex justify-content-center">
-                                {{ $suppliers->appends(request()->query())->links() }}
-                            </div>
-                        </div>
-                    @endif
+                    <div class="card-footer d-flex justify-content-center" id="paginationContainer">
+                        {{ $suppliers->links() }}
+                    </div>
                 </div>
             </div>
         </div>

@@ -40,13 +40,9 @@
                         @include('pages.categories.partials.table')
                     </div>
                     
-                    @if($categories->hasPages())
-                        <div class="card-footer">
-                            <div class="d-flex justify-content-center">
-                                {{ $categories->appends(request()->query())->links() }}
-                            </div>
-                        </div>
-                    @endif
+                    <div class="card-footer d-flex justify-content-center" id="paginationContainer">
+                        {{ $categories->links() }}
+                    </div>
                 </div>
             </div>
         </div>
