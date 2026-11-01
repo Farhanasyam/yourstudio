@@ -24,6 +24,9 @@ class StockMovement extends Model
         'sale' => 'Penjualan',
         'sale_cancel' => 'Pembatalan Penjualan',
         'sale_delete' => 'Hapus Transaksi',
+        'transfer_in' => 'Pindah Stok Masuk',
+        'transfer_out' => 'Pindah Stok Keluar',
+        'transfer_delete' => 'Hapus Pindah Stok',
         'other' => 'Lainnya',
     ];
 
@@ -105,6 +108,7 @@ class StockMovement extends Model
             Transaction::class => route('transaction-history.show', $this->reference_id),
             StockIn::class => route('stock-in.show', $this->reference_id),
             StockAdjustment::class => route('stock-adjustments.show', $this->reference_id),
+            StockTransfer::class => route('stock-transfers.index', ['search' => $this->reference_code]),
             default => null,
         };
     }

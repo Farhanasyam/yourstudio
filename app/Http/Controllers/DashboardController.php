@@ -28,14 +28,19 @@ class DashboardController extends Controller
         $outOfStockCount = Item::where('stock_quantity', '<=', 0)->count();
         $recentDeliveriesCount = StockIn::where('transaction_date', '>=', now()->subDays(30)->toDateString())->count();
         
+        // A kasir sees only their own sales (as on Riwayat Transaksi), never the store's takings
+        // or what the store pays for its goods
+        $isKasir = auth()->user()->isKasir();
+        $own = fn ($query) => $query->when($isKasir, fn ($q) => $q->where('cashier_id', auth()->id()));
+
         // Get recent transactions with details
-        $recentSales = Transaction::with(['cashier', 'transactionItems.item'])
+        $recentSales = $own(Transaction::with(['cashier', 'transactionItems.item']))
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
-            
-        // Get recent stock ins
-        $recentStockIns = StockIn::with(['supplier', 'user'])
+
+        // Get recent stock ins (purchase amounts: not for kasir)
+        $recentStockIns = $isKasir ? collect() : StockIn::with(['supplier', 'user'])
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
@@ -56,7 +61,7 @@ class DashboardController extends Controller
             
         // Sales figures use the sale time (transaction_date) and completed sales only, like the Sales page.
         // created_at would put offline sales on the day they were synced.
-        $completed = fn () => Transaction::where('status', 'completed');
+        $completed = fn () => $own(Transaction::where('status', 'completed'));
 
         // Get sales statistics for the current month
         $currentMonthSales = $completed()

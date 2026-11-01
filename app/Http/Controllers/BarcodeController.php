@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Barcode;
 use App\Models\Category;
 use App\Models\Item;
+use App\Models\SystemSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -175,7 +176,9 @@ class BarcodeController extends Controller
             }
         }
 
-        return view('pages.barcodes.labels', compact('labels', 'skipped'));
+        $storeName = SystemSetting::get('store_name') ?: 'YOUR STUDIO';
+
+        return view('pages.barcodes.labels', compact('labels', 'skipped', 'storeName'));
     }
 
     /**
@@ -185,12 +188,26 @@ class BarcodeController extends Controller
     {
         $request->validate(['barcode_value' => 'required|string']);
 
-        $barcode = Barcode::where('barcode_value', $request->barcode_value)->with(['item', 'creator'])->first();
+        $barcode = Barcode::where('barcode_value', $request->barcode_value)->with('item:id,name,sku,selling_price,stock_quantity,unit,is_active')->first();
         if (!$barcode) {
             return response()->json(['success' => false, 'message' => 'Barcode not found'], 404);
         }
 
-        return response()->json(['success' => true, 'data' => $barcode]);
+        // Open to every role (kasir too): only what a shelf label shows, no harga beli, no user details
+        return response()->json(['success' => true, 'data' => [
+            'barcode_value' => $barcode->barcode_value,
+            'barcode_type' => $barcode->barcode_type,
+            'is_active' => (bool) $barcode->is_active,
+            'item' => $barcode->item ? [
+                'id' => $barcode->item->id,
+                'name' => $barcode->item->name,
+                'sku' => $barcode->item->sku,
+                'selling_price' => (float) $barcode->item->selling_price,
+                'stock_quantity' => (int) $barcode->item->stock_quantity,
+                'unit' => $barcode->item->unit,
+                'is_active' => (bool) $barcode->item->is_active,
+            ] : null,
+        ]]);
     }
 
     // ---------- Old pages: send bookmarks and old links to the new flow ----------

@@ -81,7 +81,7 @@ class ItemSeeder extends Seeder
             'Palete Knive Segitiga M' => 'Palet',
             'Palete Knive Segitiga L' => 'Palet',
             'Palete Knive Persegi M' => 'Palet',
-            'Pallet Lukis Mini' => 'Palet',
+            'Palet Lukis Mini' => 'Palet',
             // Alat Pembentuk
             'Alat Ukir isi 14' => 'Alat Pembentuk',
             'Alat Ukir isi 8' => 'Alat Pembentuk',
@@ -89,7 +89,7 @@ class ItemSeeder extends Seeder
             // Finishing Clay
             'Vernish 30 ml' => 'Finishing Clay',
             'Vernish 100ml' => 'Finishing Clay',
-            'Varnish VTCC 100ml' => 'Finishing Clay',
+            'Varnish VTEC 100ml' => 'Finishing Clay',
             'Varnish Reeves 75ml' => 'Finishing Clay',
             'Amplas' => 'Finishing Clay',
             // Aksesoris Clay / peralatan & aksesoris umum
@@ -133,10 +133,10 @@ class ItemSeeder extends Seeder
             'Bag Gift Capybara' => 'Aksesoris Clay',
             'Notes Capybara' => 'Aksesoris Clay',
             'Cutting Mat A3' => 'Aksesoris Clay',
-            'Cutting Mat A2' => 'Aksesoris Clay',
-            'Cutting Mat A1' => 'Aksesoris Clay',
+            'Cutting Mat A4' => 'Aksesoris Clay',
+            'Cutting Mat A5' => 'Aksesoris Clay',
             'Canson Kertas A6' => 'Aksesoris Clay',
-            'Canson Kertas M' => 'Aksesoris Clay',
+            'Canson Kertas A4' => 'Aksesoris Clay',
             'Canson Kertas A5' => 'Aksesoris Clay',
             'Schoolplast LYRA' => 'Aksesoris Clay',
         ];
@@ -171,6 +171,7 @@ class ItemSeeder extends Seeder
             ]);
         }
 
-        $this->command->info('ItemSeeder: ' . count($itemCategoryMap) . ' produk Seni & Kerajinan (per kategori) beserta barcode EAN-13 telah dibuat.');
+        $this->command->info('ItemSeeder: ' . count($itemCategoryMap) . ' produk Seni & Kerajinan (per kategori) beserta barcode EAN-13 telah dibuat.'
+            . ' Harga bisa diimpor dari database/sql/harga_barang_2026_11.sql (Super Admin > Import SQL).');
     }
 }

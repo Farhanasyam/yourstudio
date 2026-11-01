@@ -23,6 +23,9 @@ class TransactionItem extends Model
         'subtotal',
     ];
 
+    /** Harga beli at the time of sale (for the profit report): never sent along in JSON */
+    protected $hidden = ['cost_price'];
+
     protected $casts = [
         'unit_price' => 'decimal:2',
         'cost_price' => 'decimal:2',

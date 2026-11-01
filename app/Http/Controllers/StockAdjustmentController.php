@@ -68,7 +68,8 @@ class StockAdjustmentController extends Controller
         try {
             DB::beginTransaction();
 
-            $item = Item::find($request->item_id);
+            // Row locked: a sale at the same moment must not be overwritten by the save below
+            $item = Item::lockForUpdate()->find($request->item_id);
             $stockBefore = $item->stock_quantity;
 
             // Calculate new stock
@@ -139,12 +140,20 @@ class StockAdjustmentController extends Controller
         try {
             DB::beginTransaction();
 
+            // Lock both rows (in id order, so two edits can't wait on each other) before reading stock
+            Item::whereIn('id', [$stockAdjustment->item_id, (int) $request->item_id])->orderBy('id')->lockForUpdate()->get();
+
             // Reverse the previous adjustment
             $item = Item::find($stockAdjustment->item_id);
             if ($stockAdjustment->type === 'increase') {
                 $item->stock_quantity -= $stockAdjustment->quantity;
             } else {
                 $item->stock_quantity += $stockAdjustment->quantity;
+            }
+            if ($item->stock_quantity < 0 && $item->id != $request->item_id) {
+                DB::rollBack();
+                return redirect()->back()->withInput()
+                    ->with('error', "Tidak bisa dipindah: stok {$item->name} akan menjadi {$item->stock_quantity} (barang sudah terjual).");
             }
 
             // Apply new adjustment. When the item is unchanged, reuse the reversed instance;
@@ -196,12 +205,18 @@ class StockAdjustmentController extends Controller
         try {
             DB::beginTransaction();
 
-            // Reverse the adjustment
-            $item = Item::find($stockAdjustment->item_id);
+            // Reverse the adjustment (row locked: a sale at the same moment must not be overwritten)
+            $item = Item::lockForUpdate()->find($stockAdjustment->item_id);
             if ($stockAdjustment->type === 'increase') {
                 $item->stock_quantity -= $stockAdjustment->quantity;
             } else {
                 $item->stock_quantity += $stockAdjustment->quantity;
+            }
+            // Taking back an increase whose goods were already sold would leave negative stock
+            if ($item->stock_quantity < 0) {
+                DB::rollBack();
+                return redirect()->route('stock-adjustments.index')
+                    ->with('error', "Penyesuaian tidak dapat dihapus: stok {$item->name} akan menjadi {$item->stock_quantity} (barang sudah terjual).");
             }
             $item->stockMovementAs('adjustment_delete', $stockAdjustment)->save();
 

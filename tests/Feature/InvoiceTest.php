@@ -88,19 +88,26 @@ class InvoiceTest extends TestCase
 
         // ---------- LUNAS / BELUM LUNAS ----------
         $this->check('new sale invoice is LUNAS', !str_contains($html, 'class="invoice is-unpaid"') && str_contains($html, 'value="paid" selected'));
+        // A paid cash sale is money in the drawer: a kasir can't take it out of the shift's count
         $r = $this->postJson("/kasir/invoice/$trxId/payment", ['payment_status' => 'unpaid']);
-        $this->check('kasir marks invoice BELUM LUNAS', $r->json('success') === true && \App\Models\Transaction::find($trxId)->payment_status === 'unpaid', $this->describe($r));
+        $this->check('kasir cannot mark a cash sale BELUM LUNAS', $r->getStatusCode() === 403 && \App\Models\Transaction::find($trxId)->payment_status === 'paid', $this->describe($r));
+        $r = $this->actingAs($admin)->postJson("/kasir/invoice/$trxId/payment", ['payment_status' => 'unpaid']);
+        $this->check('admin marks invoice BELUM LUNAS', $r->json('success') === true && \App\Models\Transaction::find($trxId)->payment_status === 'unpaid', $this->describe($r));
+        $this->actingAs($kasir);
         $html = $this->get("/kasir/invoice/$trxId")->getContent();
         $this->check('unpaid invoice shows BELUM LUNAS + Sisa Tagihan', str_contains($html, 'class="invoice is-unpaid"') && str_contains($html, 'value="unpaid" selected') && str_contains($html, 'Sisa Tagihan'));
         $this->check('invalid payment status rejected', $this->postJson("/kasir/invoice/$trxId/payment", ['payment_status' => 'maybe'])->getStatusCode() === 422);
         $otherKasir = User::create(['name' => 'Kasir B', 'email' => 'kasir-b@uji.test', 'password' => bcrypt('x12345678'), 'role' => 'kasir', 'is_active' => true, 'approval_status' => 'approved']);
         $this->check('other kasir cannot change status', $this->actingAs($otherKasir)->postJson("/kasir/invoice/$trxId/payment", ['payment_status' => 'paid'])->getStatusCode() === 404);
         $this->check('status unchanged by other kasir', \App\Models\Transaction::find($trxId)->payment_status === 'unpaid');
-        $this->check('admin marks it LUNAS again', $this->actingAs($admin)->postJson("/kasir/invoice/$trxId/payment", ['payment_status' => 'paid'])->json('success') === true && \App\Models\Transaction::find($trxId)->payment_status === 'paid');
+        $this->check('kasir marks it LUNAS again (puts cash back in the count)', $this->actingAs($kasir)->postJson("/kasir/invoice/$trxId/payment", ['payment_status' => 'paid'])->json('success') === true && \App\Models\Transaction::find($trxId)->payment_status === 'paid');
         // ---------- payment method from the invoice toolbar ----------
         $this->actingAs($kasir);
         $this->check('invoice has payment method selector', str_contains($this->get("/kasir/invoice/$trxId")->getContent(), 'id="paymentMethodSelect"'));
         $r = $this->postJson("/kasir/invoice/$trxId/payment", ['payment_method' => 'transfer']);
+        $this->check('kasir cannot turn a cash sale into transfer', $r->getStatusCode() === 403 && \App\Models\Transaction::find($trxId)->payment_method === 'cash', $this->describe($r));
+        $r = $this->actingAs($admin)->postJson("/kasir/invoice/$trxId/payment", ['payment_method' => 'transfer']);
+        $this->actingAs($kasir);
         $t = \App\Models\Transaction::find($trxId);
         $this->check('switch to transfer: saved, paid = total, no change', $r->json('success') === true && $t->payment_method === 'transfer' && (float) $t->paid_amount === (float) $t->total_amount && (float) $t->change_amount === 0.0, $this->describe($r));
         $this->check('status untouched when only method changes', $t->payment_status === 'paid');

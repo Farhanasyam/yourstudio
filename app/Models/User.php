@@ -79,6 +79,15 @@ class User extends Authenticatable
         return $this->role === 'superadmin';
     }
 
+    /**
+     * Harga beli (modal) and margin of items: the owner only. Admins still enter purchase prices
+     * on Barang Masuk, but the item pages don't show them the cost or the profit.
+     */
+    public function canViewCost(): bool
+    {
+        return $this->role === 'superadmin';
+    }
+
     // Approval status methods
     public function isPending()
     {

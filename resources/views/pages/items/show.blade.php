@@ -62,12 +62,14 @@
                                     </div>
                                 </div>
                                 <div class="row">
+                                    @if(auth()->user()->canViewCost())
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label class="form-control-label text-sm font-weight-bold">Purchase Price</label>
                                             <p class="form-control-static">Rp {{ number_format($item->purchase_price, 0, ',', '.') }}</p>
                                         </div>
                                     </div>
+                                    @endif
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label class="form-control-label text-sm font-weight-bold">Selling Price</label>
@@ -156,6 +158,7 @@
                                             </div>
                                         </div>
                                         <div class="row mt-2">
+                                            @if(auth()->user()->canViewCost())
                                             <div class="col-6">
                                                 <small class="text-muted">Profit Margin</small>
                                                 <p class="mb-0">
@@ -165,6 +168,7 @@
                                                     {{ number_format($margin, 1) }}%
                                                 </p>
                                             </div>
+                                            @endif
                                             <div class="col-6">
                                                 <small class="text-muted">Last Updated</small>
                                                 <p class="mb-0">{{ $item->updated_at->format('d/m/Y') }}</p>

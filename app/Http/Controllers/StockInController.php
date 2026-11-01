@@ -112,6 +112,9 @@ class StockInController extends Controller
                 'status' => 'completed',
             ]);
 
+            // Lock the items in id order first, so two stock-ins can't wait on each other
+            Item::whereIn('id', collect($request->items)->pluck('item_id'))->orderBy('id')->lockForUpdate()->get();
+
             // Create Stock In Details and update item stock
             foreach ($request->items as $itemData) {
                 $subtotal = $itemData['quantity'] * $itemData['purchase_price'];
@@ -124,7 +127,7 @@ class StockInController extends Controller
                     'subtotal' => $subtotal,
                 ]);
 
-                // Update item stock
+                // Update item stock (row locked above: a sale at the same moment must not be overwritten)
                 $item = Item::find($itemData['item_id']);
                 $item->stock_quantity += $itemData['quantity'];
                 $item->purchase_price = $itemData['purchase_price']; // Update last purchase price

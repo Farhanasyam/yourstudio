@@ -53,6 +53,39 @@ class CashShift extends Model
         return static::where('user_id', $userId)->where('status', 'open')->latest('id')->first();
     }
 
+    /**
+     * The cashier's shift that was running at a moment (open then, or still open), e.g. for an
+     * offline sale synced later: its cash went into that shift's drawer, not the one open now.
+     */
+    public static function runningAt(int $userId, \DateTimeInterface $at): ?self
+    {
+        return static::where('user_id', $userId)
+            ->where('opened_at', '<=', $at)
+            ->where(fn ($q) => $q->whereNull('closed_at')->orWhere('closed_at', '>=', $at))
+            ->latest('opened_at')
+            ->first();
+    }
+
+    /**
+     * A sale reached a closed shift late (offline sale synced after closing). Its cash was in the
+     * drawer when it was counted, so recompute what was expected; the counted cash stays.
+     */
+    public function refreshClosedTotals(): void
+    {
+        if ($this->isOpen()) {
+            return;
+        }
+        $summary = $this->summary();
+        $this->update([
+            'transaction_count' => $summary['transaction_count'],
+            'cash_sales' => $summary['cash_sales'],
+            'non_cash_sales' => $summary['non_cash_sales'],
+            'unpaid_sales' => $summary['unpaid_sales'],
+            'expected_cash' => $summary['expected_cash'],
+            'cash_difference' => (float) $this->counted_cash - $summary['expected_cash'],
+        ]);
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

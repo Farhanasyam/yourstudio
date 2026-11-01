@@ -95,6 +95,8 @@
                                 </div>
                             </div>
                             <div class="row">
+                                {{-- Harga beli is the owner's: admins change it through Barang Masuk, not here --}}
+                                @if(auth()->user()->canViewCost())
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="purchase_price" class="form-control-label">Purchase Price</label>
@@ -115,6 +117,7 @@
                                         @enderror
                                     </div>
                                 </div>
+                                @endif
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label for="selling_price" class="form-control-label">Selling Price</label>
@@ -148,6 +151,8 @@
                                                placeholder="0"
                                                min="0"
                                                required>
+                                        {{-- Stock when this form was opened: saving applies only the change typed here, so sales made meanwhile are kept --}}
+                                        <input type="hidden" name="original_stock_quantity" value="{{ old('original_stock_quantity', $item->stock_quantity) }}">
                                         @error('stock_quantity')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror

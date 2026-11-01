@@ -221,13 +221,31 @@
 
     // Logging out would leave queued sales in this browser only; warn first
     document.addEventListener('submit', function (e) {
-        var action = e.target.getAttribute('action') || '';
+        var form = e.target;
+        var action = form.getAttribute('action') || '';
         if (!/\/logout$/.test(action)) return;
         var pendingCount = getQueue().length;
-        if (pendingCount && !window.confirm(pendingCount + ' transaksi offline belum terkirim ke server.\n'
-            + 'Jangan hapus data browser ini. Transaksi akan dikirim otomatis saat Anda login lagi di browser ini.\n\nTetap logout?')) {
-            e.preventDefault();
+        if (!pendingCount) return;
+        e.preventDefault();
+        var text = pendingCount + ' transaksi offline belum terkirim ke server. Jangan hapus data browser ini: '
+            + 'transaksi akan dikirim otomatis saat Anda login lagi di browser ini.';
+        // SweetAlert comes from a CDN; when offline and not cached, fall back to the browser dialog
+        if (!window.Swal) {
+            if (window.confirm(text + '\n\nTetap logout?')) form.submit();
+            return;
         }
+        Swal.fire({
+            title: 'Tetap logout?',
+            text: text,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Logout',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#f5365c',
+            reverseButtons: true
+        }).then(function (result) {
+            if (result.isConfirmed) form.submit(); // form.submit() does not fire this listener again
+        });
     }, true);
 
     window.KasirOffline = {

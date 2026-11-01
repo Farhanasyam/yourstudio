@@ -25,6 +25,8 @@
     @php
         $user = auth()->user();
         $today = now()->toDateString();
+        // A kasir's sales figures are their own sales only (see DashboardController)
+        $mine = $user->isKasir() ? ' Saya' : '';
     @endphp
     <style>
         /* Clickable stat cards: the title link is stretched over the whole card,
@@ -43,7 +45,7 @@
                         <div class="col-8">
                             <div class="numbers">
                                 <a href="{{ route('sales.index', ['start_date' => $today, 'end_date' => $today]) }}" class="stretched-link">
-                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">Today's Sales</p>
+                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">{{ $mine ? 'Penjualan Saya Hari Ini' : "Today's Sales" }}</p>
                                 </a>
                                 <h5 class="font-weight-bolder">Rp {{ number_format($todaySales) }}</h5>
                                 <p class="mb-0 text-sm">
@@ -291,7 +293,7 @@
         <div class="col-lg-6 mb-4">
             <div class="card">
                 <div class="card-header pb-0">
-                    <h6>Recent Sales</h6>
+                    <h6>{{ $mine ? 'Transaksi Terakhir Saya' : 'Recent Sales' }}</h6>
                 </div>
                 <div class="card-body p-3">
                     <div class="table-responsive">
@@ -409,6 +411,7 @@
         </div>
     </div>
 
+    @if(!$user->isKasir())
     <div class="row">
         <div class="col-lg-6 mb-4">
             <div class="card">
@@ -459,12 +462,13 @@
         </div>
 
     </div>
+    @endif
 
     <div class="row">
         <div class="col-lg-12 mb-4">
             <div class="card">
                 <div class="card-header pb-0">
-                    <h6>Sales Statistics</h6>
+                    <h6>{{ $mine ? 'Statistik Penjualan Saya' : 'Sales Statistics' }}</h6>
                 </div>
                 <div class="card-body p-3">
                     <div class="row">
@@ -474,7 +478,7 @@
                                     <div class="row">
                                         <div class="col-8">
                                             <div class="numbers">
-                                                <p class="text-sm mb-0 text-white text-uppercase font-weight-bold">Current Month Sales</p>
+                                                <p class="text-sm mb-0 text-white text-uppercase font-weight-bold">{{ $mine ? 'Penjualan Saya Bulan Ini' : 'Current Month Sales' }}</p>
                                                 <h5 class="font-weight-bolder text-white">Rp {{ number_format($currentMonthSales) }}</h5>
                                             </div>
                                         </div>
@@ -493,7 +497,7 @@
                                     <div class="row">
                                         <div class="col-8">
                                             <div class="numbers">
-                                                <p class="text-sm mb-0 text-white text-uppercase font-weight-bold">Total Sales</p>
+                                                <p class="text-sm mb-0 text-white text-uppercase font-weight-bold">{{ $mine ? 'Total Penjualan Saya' : 'Total Sales' }}</p>
                                                 <h5 class="font-weight-bolder text-white">Rp {{ number_format($totalSales) }}</h5>
                                             </div>
                                         </div>

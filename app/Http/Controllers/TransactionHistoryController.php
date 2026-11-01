@@ -354,7 +354,22 @@ class TransactionHistoryController extends Controller
             $query->where('cashier_id', $user->id);
         }
 
-        $transactions = $query->get();
+        // Only what the history list shows: no harga beli, no cashier account details
+        $transactions = $query->get()->map(fn (Transaction $t) => [
+            'id' => $t->id,
+            'transaction_code' => $t->transaction_code,
+            'transaction_date' => $t->transaction_date?->toIso8601String(),
+            'total_amount' => (float) $t->total_amount,
+            'payment_method' => $t->payment_method,
+            'status' => $t->status,
+            'cashier' => $t->cashier?->name,
+            'items' => $t->transactionItems->map(fn ($line) => [
+                'name' => $line->item_name,
+                'quantity' => (int) $line->quantity,
+                'unit_price' => (float) $line->unit_price,
+                'subtotal' => (float) $line->subtotal,
+            ])->values(),
+        ]);
 
         return response()->json([
             'success' => true,

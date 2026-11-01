@@ -351,6 +351,15 @@ class KasirController extends Controller
                     }
                 }
 
+                // An offline sale belongs to the shift running when it happened (its cash went into
+                // that drawer), not to whichever shift is open when it syncs
+                if ($offline) {
+                    $shift = CashShift::runningAt(Auth::id(), $transactionDate);
+                    if ($shift && !$shift->isOpen()) {
+                        $issues[] = 'Masuk ke shift ' . $shift->opened_at->format('d/m/Y H:i') . ' yang sudah ditutup; selisih kas shift itu dihitung ulang';
+                    }
+                }
+
                 $notes = null;
                 if ($offline) {
                     $notes = 'Transaksi offline, disinkron ' . now()->format('d-m-Y H:i');
@@ -408,6 +417,10 @@ class KasirController extends Controller
                     foreach ($barcodesByItem->get($item->id, []) as $b) {
                         Cache::forget('kasir_barcode_' . $b->barcode_value);
                     }
+                }
+
+                if ($shift && !$shift->isOpen()) {
+                    CashShift::whereKey($shift->id)->lockForUpdate()->first()->refreshClosedTotals();
                 }
 
                 DB::commit();
@@ -616,6 +629,20 @@ class KasirController extends Controller
         }
 
         $changes = $request->only(['payment_status', 'payment_method']);
+
+        // A cash sale that is paid is money in the drawer, which the shift counts. A kasir could take that
+        // money and then mark the sale non-cash or unpaid so the shift still adds up: only an admin may
+        // make a change that lowers the cash. Changes the other way (e.g. QRIS chosen by mistake) are fine.
+        $inDrawer = fn (string $method, ?string $status) => $method === 'cash' && $status !== 'unpaid';
+        $before = $inDrawer($transaction->payment_method, $transaction->payment_status);
+        $after = $inDrawer($changes['payment_method'] ?? $transaction->payment_method, $changes['payment_status'] ?? $transaction->payment_status);
+        if ($before && !$after && Auth::user()->isKasir()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Mengubah transaksi tunai menjadi non-tunai atau belum lunas hanya bisa dilakukan admin.',
+            ], 403);
+        }
+
         if (($changes['payment_method'] ?? 'cash') !== 'cash') {
             $changes['paid_amount'] = $transaction->total_amount;
             $changes['change_amount'] = 0;

@@ -264,6 +264,16 @@
         body.pdf-export table.items th,
         body.pdf-export table.items td { padding: 10px 12px; }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+    <script src="/assets/js/swal-helpers.js" defer></script>
+    <script>
+        // SweetAlert comes from a CDN: when it did not load (e.g. offline), use the browser's dialog
+        function notify(message, type) {
+            if (window.Swal && window.swalNotify) swalNotify(message, type || 'info');
+            else alert(message);
+        }
+    </script>
+    <style>@media print { .swal2-container { display: none !important; } }</style>
 </head>
 <body>
     <div class="toolbar no-print">
@@ -480,7 +490,7 @@
                     .catch(function (error) {
                         select.value = saved;
                         apply(saved);
-                        alert('Gagal disimpan: ' + error.message);
+                        notify('Gagal disimpan: ' + error.message, 'error');
                     })
                     .finally(function () { select.disabled = false; });
             });
@@ -538,7 +548,7 @@
                 })
                 .catch(function (error) {
                     console.error('PDF error:', error);
-                    alert('PDF gagal dibuat (periksa koneksi internet). Sebagai gantinya, klik "Cetak" lalu pilih "Save as PDF".');
+                    notify('PDF gagal dibuat (periksa koneksi internet). Sebagai gantinya, klik "Cetak" lalu pilih "Save as PDF".', 'error');
                 })
                 .finally(function () {
                     document.body.classList.remove('pdf-export');

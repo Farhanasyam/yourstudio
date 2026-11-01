@@ -8,8 +8,10 @@
                     Category</th>
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
                     Stock</th>
+                @if(auth()->user()->canViewCost())
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
                     Purchase Price</th>
+                @endif
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
                     Selling Price</th>
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
@@ -43,9 +45,11 @@
                             <span class="badge badge-sm bg-gradient-success">{{ $item->stock_quantity }} {{ $item->unit }}</span>
                         @endif
                     </td>
+                    @if(auth()->user()->canViewCost())
                     <td class="align-middle text-center">
                         <span class="text-secondary text-xs font-weight-bold">Rp {{ number_format($item->purchase_price, 0, ',', '.') }}</span>
                     </td>
+                    @endif
                     <td class="align-middle text-center">
                         <span class="text-secondary text-xs font-weight-bold">Rp {{ number_format($item->selling_price, 0, ',', '.') }}</span>
                     </td>
@@ -76,7 +80,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="text-center py-4">
+                    <td colspan="{{ auth()->user()->canViewCost() ? 7 : 6 }}" class="text-center py-4">
                         <div class="d-flex flex-column align-items-center">
                             <i class="ni ni-box-2 text-secondary opacity-10" style="font-size: 3rem;"></i>
                             <p class="text-secondary mt-2 mb-1">No items found</p>

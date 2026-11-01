@@ -6,6 +6,7 @@ use App\Models\Item;
 use App\Models\Category;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -168,9 +169,11 @@ class ItemController extends Controller
             'description' => 'nullable|string',
             'category_id' => 'required|exists:categories,id',
             'supplier_id' => 'nullable|exists:suppliers,id',
-            'purchase_price' => 'required|numeric|min:0',
+            // Only the owner sees (and so can change) the harga beli here; admins change it via Barang Masuk
+            'purchase_price' => Auth::user()->canViewCost() ? 'required|numeric|min:0' : 'nullable',
             'selling_price' => 'required|numeric|min:0',
             'stock_quantity' => 'required|integer|min:0',
+            'original_stock_quantity' => 'nullable|integer',
             'minimum_stock' => 'required|integer|min:0',
             'unit' => 'required|string|max:50',
         ]);
@@ -179,11 +182,35 @@ class ItemController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
-        $data = $request->all();
+        $data = $request->except(['stock_quantity', 'original_stock_quantity']);
+        if (!Auth::user()->canViewCost()) {
+            unset($data['purchase_price']); // ignored for admins (see validation)
+        }
         if ($request->has('is_active')) {
             $data['is_active'] = $request->boolean('is_active');
         }
-        $item->stockMovementAs('item_edit', null, 'Stok diubah lewat form Edit Barang')->update($data);
+
+        // The form shows the stock of when it was opened; sales may have happened since. Apply only
+        // the change the user typed, to the current stock, so those sales aren't undone.
+        // (Without original_stock_quantity, e.g. an old open form, the typed stock is taken as is.)
+        $typed = (int) $request->stock_quantity;
+        $shown = $request->filled('original_stock_quantity') ? (int) $request->original_stock_quantity : null;
+
+        $error = DB::transaction(function () use ($item, $data, $typed, $shown) {
+            $locked = Item::lockForUpdate()->findOrFail($item->id);
+            $locked->fill($data);
+            $newStock = $shown === null ? $typed : $locked->stock_quantity + ($typed - $shown);
+            if ($newStock < 0) {
+                return "Stok tidak bisa menjadi {$newStock}: stok sekarang {$locked->stock_quantity} (ada penjualan sejak form dibuka).";
+            }
+            $locked->stock_quantity = $newStock;
+            $locked->stockMovementAs('item_edit', null, 'Stok diubah lewat form Edit Barang')->save();
+            return null;
+        });
+
+        if ($error) {
+            return redirect()->back()->withInput()->with('error', $error);
+        }
 
         return redirect()->route('items.index')->with('success', 'Item updated successfully.');
     }
@@ -195,9 +222,14 @@ class ItemController extends Controller
     {
         // Foreign keys cascade, so deleting an item with history would silently wipe
         // sales / stock records. Only allow deleting items that were never used.
+        // (Also transfers, gudang / online stock and Shopee orders: their records would go or lose the item.)
         $hasHistory = DB::table('transaction_items')->where('item_id', $item->id)->exists()
             || $item->stockInDetails()->exists()
-            || $item->stockAdjustments()->exists();
+            || $item->stockAdjustments()->exists()
+            || DB::table('stock_transfers')->where('item_id', $item->id)->exists()
+            || DB::table('location_stock_movements')->where('item_id', $item->id)->exists()
+            || DB::table('item_stocks')->where('item_id', $item->id)->where('quantity', '!=', 0)->exists()
+            || DB::table('shopee_order_items')->where('item_id', $item->id)->exists();
 
         if ($hasHistory) {
             return redirect()->route('items.index')

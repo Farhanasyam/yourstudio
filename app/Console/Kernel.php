@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Does nothing until a Shopee shop is connected
+        $schedule->command('shopee:sync')->everyFifteenMinutes()->withoutOverlapping();
     }
 
     /**

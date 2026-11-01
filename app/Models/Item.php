@@ -26,6 +26,9 @@ class Item extends Model
         'is_active',
     ];
 
+    /** Harga beli is the owner's (User::canViewCost): never sent along when an item is turned into JSON */
+    protected $hidden = ['purchase_price'];
+
     protected $casts = [
         'purchase_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
@@ -107,6 +110,17 @@ class Item extends Model
     public function stockMovements()
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    public function shopeePrice()
+    {
+        return $this->hasOne(ItemShopeePrice::class);
+    }
+
+    /** Gudang atas and online stock; the shop floor stock is stock_quantity (see ItemStock) */
+    public function locationStocks()
+    {
+        return $this->hasMany(ItemStock::class);
     }
 
     public function barcodes()

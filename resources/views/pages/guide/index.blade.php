@@ -111,14 +111,18 @@
         'Barang & Stok' => [
             [
                 'id' => 'barang', 'icon' => 'ni ni-box-2', 'title' => 'Items (Data Barang)', 'roles' => $admins, 'route' => 'items.index',
-                'intro' => 'Daftar semua barang yang dijual: nama, SKU, kategori, supplier, harga beli, harga jual, dan stok.',
+                'intro' => auth()->user()->canViewCost()
+                    ? 'Daftar semua barang yang dijual: nama, SKU, kategori, supplier, harga beli, harga jual, margin, dan stok.'
+                    : 'Daftar semua barang yang dijual: nama, SKU, kategori, supplier, harga jual, dan stok. Harga beli dan margin hanya terlihat oleh Super Admin.',
                 'steps' => [
                     'Klik tombol tambah, isi nama, kategori, harga beli, harga jual, stok awal, stok minimum, dan satuan, lalu simpan.',
                     'Untuk memasukkan banyak barang sekaligus, gunakan <b>Import</b> dari file Excel (.xlsx/.csv, maks. 10MB). Ikuti urutan kolom dan contoh template di halaman import.',
-                    'Klik ikon edit untuk mengubah data barang. Untuk berhenti menjual barang, <b>nonaktifkan</b> lewat Edit.',
+                    auth()->user()->canViewCost()
+                        ? 'Klik ikon edit untuk mengubah data barang, termasuk harga beli. Untuk berhenti menjual barang, <b>nonaktifkan</b> lewat Edit.'
+                        : 'Klik ikon edit untuk mengubah data barang. Harga beli tidak ada di form Edit: harga beli diperbarui otomatis dari <b>Stock In</b>. Untuk berhenti menjual barang, <b>nonaktifkan</b> lewat Edit.',
                 ],
                 'tips' => [
-                    '<b>Harga beli</b> penting: dipakai untuk menghitung HPP dan laba di laporan. Barang tanpa harga beli akan terlihat seolah untung penuh.',
+                    '<b>Harga beli</b> penting: dipakai untuk menghitung HPP dan laba di laporan. Barang tanpa harga beli akan terlihat seolah untung penuh. Isi harga beli dengan benar saat menambah barang dan di setiap Stock In.',
                     'Barang yang sudah punya riwayat transaksi/stok tidak bisa dihapus agar data lama tetap utuh. Nonaktifkan saja.',
                     'Stok sebaiknya diubah lewat <b>Stock In</b> atau <b>Stock Adjustment</b>, bukan diedit langsung, supaya tercatat di Kartu Stok.',
                 ],

@@ -34,7 +34,11 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\InvoiceSettingController;
 use App\Http\Controllers\StockCardController;
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\SqlImportController;
 use App\Http\Controllers\CashShiftController;
+use App\Http\Controllers\StockLocationController;
+use App\Http\Controllers\StockTransferController;
+use App\Http\Controllers\ShopeeController;
 
             
 
@@ -75,6 +79,11 @@ Route::group(['middleware' => ['auth', 'superadmin', 'prevent.back']], function 
 
 	// Audit log (read only)
 	Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+
+	// Import an .sql file of item data (prices etc.)
+	Route::get('/sql-import', [SqlImportController::class, 'index'])->name('sql-import.index');
+	Route::post('/sql-import', [SqlImportController::class, 'store'])->name('sql-import.store');
+	Route::get('/sql-import/files/{file}', [SqlImportController::class, 'download'])->name('sql-import.download');
 });
 
 // Routes for Admin and Super Admin (Inventory Management)
@@ -130,6 +139,27 @@ Route::group(['middleware' => ['auth', 'approved', 'admin', 'prevent.back']], fu
 	
 	// Kartu stok: every stock movement, or one item's card with ?item_id=
 	Route::get('/stock-card', [StockCardController::class, 'index'])->name('stock-card.index');
+
+	// Stock per place: gudang atas, toko (offline) and online
+	Route::get('/stock-locations', [StockLocationController::class, 'index'])->name('stock-locations.index');
+	Route::get('/stock-locations/movements', [StockLocationController::class, 'movements'])->name('stock-locations.movements');
+	Route::get('/stock-locations/adjust', [StockLocationController::class, 'adjustForm'])->name('stock-locations.adjust-form');
+	Route::post('/stock-locations/adjust', [StockLocationController::class, 'adjust'])->name('stock-locations.adjust');
+
+	// Moving stock between places (e.g. gudang atas -> toko / online)
+	Route::get('/stock-transfers', [StockTransferController::class, 'index'])->name('stock-transfers.index');
+	Route::get('/stock-transfers/create', [StockTransferController::class, 'create'])->name('stock-transfers.create');
+	Route::post('/stock-transfers', [StockTransferController::class, 'store'])->name('stock-transfers.store');
+	Route::delete('/stock-transfers/{stockTransfer}', [StockTransferController::class, 'destroy'])->name('stock-transfers.destroy');
+
+	// Shopee sales: API sync or export import, taken off the online stock
+	Route::get('/shopee', [ShopeeController::class, 'index'])->name('shopee.index');
+	Route::get('/shopee/connect', [ShopeeController::class, 'connect'])->name('shopee.connect');
+	Route::get('/shopee/callback', [ShopeeController::class, 'callback'])->name('shopee.callback');
+	Route::post('/shopee/disconnect', [ShopeeController::class, 'disconnect'])->name('shopee.disconnect');
+	Route::post('/shopee/sync', [ShopeeController::class, 'sync'])->name('shopee.sync');
+	Route::post('/shopee/import', [ShopeeController::class, 'import'])->name('shopee.import');
+	Route::post('/shopee/rematch', [ShopeeController::class, 'rematch'])->name('shopee.rematch');
 
 	// Barcode Management Routes (Admin and Super Admin only)
 	Route::post('/barcodes/generate', [BarcodeController::class, 'generate'])->name('barcodes.generate');

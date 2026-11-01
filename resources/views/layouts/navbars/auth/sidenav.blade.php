@@ -89,6 +89,33 @@
                     <span class="nav-link-text ms-1">Kartu Stok</span>
                 </a>
             </li>
+
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('stock-locations.*') ? 'active' : '' }}" href="{{ route('stock-locations.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-warehouse text-warning text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Stok Gudang & Online</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('stock-transfers.*') ? 'active' : '' }}" href="{{ route('stock-transfers.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-exchange-alt text-success text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Pindah Stok</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('shopee.*') ? 'active' : '' }}" href="{{ route('shopee.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-shopping-bag text-danger text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Penjualan Shopee</span>
+                </a>
+            </li>
             @endif
             
             <li class="nav-item mt-2 d-flex align-items-center">
@@ -200,6 +227,14 @@
                         <i class="fas fa-user-shield text-danger text-sm opacity-10"></i>
                     </div>
                     <span class="nav-link-text ms-1">Audit Log</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('sql-import.*') ? 'active' : '' }}" href="{{ route('sql-import.index') }}">
+                    <div class="icon icon-shape icon-sm border-radius-md text-center me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-database text-warning text-sm opacity-10"></i>
+                    </div>
+                    <span class="nav-link-text ms-1">Import SQL</span>
                 </a>
             </li>
             @endif

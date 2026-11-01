@@ -25,6 +25,7 @@ class AuditLog extends Model
         'login' => 'Login',
         'logout' => 'Logout',
         'login_failed' => 'Login Gagal',
+        'sql_import' => 'Import SQL',
     ];
 
     /** What each audited model is called on the audit page */
