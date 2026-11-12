@@ -17,3 +17,6 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Price lists (sensitive): keep local, import through Super Admin > Import SQL
+/database/sql/*.sql
