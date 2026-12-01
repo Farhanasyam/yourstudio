@@ -1,7 +1,7 @@
 @extends('layouts.app', ['class' => 'g-sidenav-show bg-gray-100'])
 
 @section('content')
-    @include('layouts.navbars.auth.topnav', ['title' => 'History Transaksi'])
+    @include('layouts.navbars.auth.topnav', ['title' => 'Riwayat Transaksi'])
     
     <div class="container-fluid py-4">
         <!-- Statistics Cards -->
@@ -333,8 +333,8 @@
                 html: 'Apakah Anda yakin ingin menghapus transaksi <strong>"' + transactionCode + '"</strong>?<br><br>Tindakan ini akan menghapus:<br>• Transaksi<br>• Item transaksi<br>• Data terkait<br><br><span class="text-danger">Tindakan ini tidak dapat dibatalkan!</span>',
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#6c757d',
+                confirmButtonColor: '#b83a35',
+                cancelButtonColor: '#6b625a',
                 confirmButtonText: 'Ya, Hapus',
                 cancelButtonText: 'Batal',
                 reverseButtons: true
@@ -352,7 +352,7 @@
                 .then(function(response) {
                     if (response.ok) {
                         button.closest('tr').remove();
-                        Swal.fire({ title: 'Berhasil', text: 'Transaksi "' + transactionCode + '" berhasil dihapus!', icon: 'success', confirmButtonColor: '#3085d6' });
+                        Swal.fire({ title: 'Berhasil', text: 'Transaksi "' + transactionCode + '" berhasil dihapus!', icon: 'success', confirmButtonColor: '#5b3a17' });
                         var tbody = document.querySelector('tbody');
                         if (tbody && tbody.children.length === 0) {
                             tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4"><i class="fas fa-receipt fa-3x text-muted mb-3"></i><p class="text-muted">Tidak ada transaksi ditemukan</p></td></tr>';
@@ -363,7 +363,7 @@
                 })
                 .catch(function(error) {
                     console.error('Error:', error);
-                    Swal.fire({ title: 'Error', text: 'Terjadi kesalahan saat menghapus transaksi', icon: 'error', confirmButtonColor: '#3085d6' });
+                    Swal.fire({ title: 'Error', text: 'Terjadi kesalahan saat menghapus transaksi', icon: 'error', confirmButtonColor: '#5b3a17' });
                     button.innerHTML = '<i class="fas fa-trash"></i>';
                     button.disabled = false;
                 });
@@ -382,7 +382,7 @@
                 const totalTransactions = transactionRows.length;
                 
                 if (totalTransactions === 0) {
-                    Swal.fire({ title: 'Info', text: 'Tidak ada transaksi untuk dihapus', icon: 'info', confirmButtonColor: '#3085d6' });
+                    Swal.fire({ title: 'Info', text: 'Tidak ada transaksi untuk dihapus', icon: 'info', confirmButtonColor: '#5b3a17' });
                     return;
                 }
                 
@@ -392,8 +392,8 @@
                     html: '<strong class="text-danger">PERINGATAN:</strong> Anda akan menghapus <strong>' + totalTransactions + ' transaksi</strong> dari halaman ini!<br><br>Ini akan menghapus:<br>• Semua transaksi<br>• Semua item transaksi<br>• Data terkait<br><br><span class="text-danger">Tindakan ini tidak dapat dibatalkan!</span>',
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#d33',
-                    cancelButtonColor: '#6c757d',
+                    confirmButtonColor: '#b83a35',
+                    cancelButtonColor: '#6b625a',
                     confirmButtonText: 'Lanjutkan',
                     cancelButtonText: 'Batal',
                     reverseButtons: true
@@ -412,8 +412,8 @@
                         html: detailHtml,
                         icon: 'warning',
                         showCancelButton: true,
-                        confirmButtonColor: '#d33',
-                        cancelButtonColor: '#6c757d',
+                        confirmButtonColor: '#b83a35',
+                        cancelButtonColor: '#6b625a',
                         confirmButtonText: 'Ya, Hapus Semua',
                         cancelButtonText: 'Batal'
                     }).then(function(secondResult) {
@@ -429,8 +429,8 @@
                                 return null;
                             },
                             showCancelButton: true,
-                            confirmButtonColor: '#d33',
-                            cancelButtonColor: '#6c757d',
+                            confirmButtonColor: '#b83a35',
+                            cancelButtonColor: '#6b625a',
                             confirmButtonText: 'Hapus Semua',
                             cancelButtonText: 'Batal'
                         }).then(function(thirdResult) {
@@ -454,15 +454,15 @@
                             })
                             .then(function(data) {
                                 if (data.success) {
-                                    Swal.fire({ title: 'Berhasil', text: 'Berhasil menghapus ' + data.deleted_count + ' transaksi!', icon: 'success', confirmButtonColor: '#3085d6' }).then(function() { window.location.reload(); });
+                                    Swal.fire({ title: 'Berhasil', text: 'Berhasil menghapus ' + data.deleted_count + ' transaksi!', icon: 'success', confirmButtonColor: '#5b3a17' }).then(function() { window.location.reload(); });
                                 } else {
-                                    Swal.fire({ title: 'Error', text: data.message || 'Gagal menghapus transaksi', icon: 'error', confirmButtonColor: '#3085d6' });
+                                    Swal.fire({ title: 'Error', text: data.message || 'Gagal menghapus transaksi', icon: 'error', confirmButtonColor: '#5b3a17' });
                                     resetDeleteAllTransactionsButton();
                                 }
                             })
                             .catch(function(error) {
                                 console.error('Error:', error);
-                                Swal.fire({ title: 'Error', text: 'Terjadi kesalahan: ' + error.message, icon: 'error', confirmButtonColor: '#3085d6' });
+                                Swal.fire({ title: 'Error', text: 'Terjadi kesalahan: ' + error.message, icon: 'error', confirmButtonColor: '#5b3a17' });
                                 resetDeleteAllTransactionsButton();
                             });
                         });

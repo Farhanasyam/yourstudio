@@ -89,7 +89,7 @@ class KasirController extends Controller
                     Cache::forget($cacheKey);
                     return response()->json([
                         'success' => false,
-                        'message' => "Harga jual {$responseData['name']} belum diatur. Atur harga di menu Items.",
+                        'message' => "Harga jual {$responseData['name']} belum diatur. Atur harga di menu Barang.",
                         'type' => 'error'
                     ]);
                 }
@@ -278,7 +278,7 @@ class KasirController extends Controller
                             DB::rollBack();
                             return response()->json([
                                 'success' => false,
-                                'message' => "Harga jual {$item->name} belum diatur. Atur harga di menu Items."
+                                'message' => "Harga jual {$item->name} belum diatur. Atur harga di menu Barang."
                             ], 422);
                         }
                         if ($item->stock_quantity < $qty) {

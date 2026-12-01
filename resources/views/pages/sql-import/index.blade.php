@@ -167,7 +167,7 @@
                 html: 'Perubahan dari <b>' + (file ? file.name.replace(/[<>&"]/g, '') : 'file ini') + '</b> akan disimpan ke database.'
                     + '<br><small class="text-muted">Sudah dicoba dulu tanpa menyimpan? Hasil uji coba menunjukkan apa saja yang berubah.</small>',
                 confirmButtonText: 'Ya, Import',
-                confirmButtonColor: '#f5365c',
+                confirmButtonColor: '#b83a35',
             });
         });
     })();

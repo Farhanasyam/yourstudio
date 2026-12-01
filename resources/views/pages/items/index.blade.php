@@ -1,7 +1,7 @@
 @extends('layouts.app', ['class' => 'g-sidenav-show bg-gray-100'])
 
 @section('content')
-    @include('layouts.navbars.auth.topnav', ['title' => 'Items'])
+    @include('layouts.navbars.auth.topnav', ['title' => 'Barang'])
     <div id="alert">
         @include('components.alert')
     </div>
@@ -64,9 +64,9 @@
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Items</h6>
+                            <h6>Daftar Barang</h6>
                             <div class="btn-group" role="group">
-                                <a href="{{ route('items.import.show') }}" class="btn btn-success btn-sm">
+                                <a href="{{ route('items.import.show') }}" class="btn btn-outline-primary btn-sm">
                                     <i class="fas fa-file-excel"></i> Import Excel
                                 </a>
                                 <a href="{{ route('items.create') }}" class="btn btn-primary btn-sm">

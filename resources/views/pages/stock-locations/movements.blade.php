@@ -21,7 +21,7 @@
             <div class="card-header pb-0">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
-                        <h6 class="mb-0">Riwayat Stok Gudang & Online{{ $item ? ' — ' . $item->name : '' }}</h6>
+                        <h6 class="mb-0">Riwayat Stok Gudang & Online{{ $item ? ': ' . $item->name : '' }}</h6>
                         <p class="text-xs text-secondary mb-0">Riwayat stok Offline (Toko) ada di <a href="{{ route('stock-card.index', $item ? ['item_id' => $item->id] : []) }}">Kartu Stok</a>.</p>
                     </div>
                     <a href="{{ route('stock-locations.index') }}" class="btn btn-secondary btn-sm mb-0"><i class="fas fa-arrow-left"></i> Stok per Lokasi</a>

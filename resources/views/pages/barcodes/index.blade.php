@@ -338,7 +338,7 @@
             html: `Kode <b>${escapeHtml(value)}</b> dihapus dari <b>${escapeHtml(itemName)}</b>. Label yang sudah tertempel dengan kode ini tidak bisa di-scan lagi.`,
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#d33',
+            confirmButtonColor: '#b83a35',
             confirmButtonText: 'Hapus',
             cancelButtonText: 'Batal',
             reverseButtons: true

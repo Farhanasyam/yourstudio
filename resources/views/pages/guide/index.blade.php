@@ -18,15 +18,15 @@
                 'intro' => 'Setiap pengguna masuk dengan akun sendiri. Menu yang terlihat menyesuaikan peran akun Anda.',
                 'steps' => [
                     'Belum punya akun? Klik <b>Daftar</b> di halaman login dan isi data Anda.',
-                    'Akun baru berstatus <b>menunggu persetujuan</b>. Super Admin akan menyetujuinya di menu User Management, lalu Anda bisa login.',
-                    'Login dengan email dan password. Untuk keluar, klik nama Anda di kanan atas lalu pilih <b>Logout</b>.',
+                    'Akun baru berstatus <b>menunggu persetujuan</b>. Super Admin akan menyetujuinya di menu Manajemen User, lalu Anda bisa login.',
+                    'Login dengan email dan password. Untuk keluar, klik nama Anda di kanan atas lalu pilih <b>Keluar</b>.',
                 ],
                 'table' => [
                     'head' => ['Peran', 'Yang bisa dilakukan'],
                     'rows' => [
                         ['Kasir', 'Transaksi di kasir, buka/tutup shift, lihat riwayat & penjualan miliknya sendiri, cari dan cetak label barcode.'],
                         ['Admin', 'Semua fitur kasir, ditambah kelola barang, kategori, supplier, stok masuk, penyesuaian stok, kartu stok, membatalkan transaksi, dan Pengaturan Sistem.'],
-                        ['Super Admin', 'Semua fitur, ditambah Laporan, User Management, Pengaturan Invoice, Audit Log, dan menghapus transaksi.'],
+                        ['Super Admin', 'Semua fitur, ditambah Laporan, Manajemen User, Pengaturan Invoice, Audit Log, dan menghapus transaksi.'],
                     ],
                 ],
                 'tips' => ['Setiap halaman daftar (barang, transaksi, stok, dan lainnya) punya kolom <b>pencarian dan filter</b> sendiri di atas tabelnya.'],
@@ -36,7 +36,7 @@
                 'intro' => 'Halaman pertama setelah login: ringkasan penjualan, statistik, penjualan terbaru, barang stok menipis, dan tombol pintas ke fitur yang sering dipakai.',
                 'steps' => [
                     'Lihat kartu ringkasan di atas untuk penjualan hari ini dan perbandingannya dengan sebelumnya.',
-                    'Perhatikan daftar <b>Low Stock Items</b> (stok menipis) agar barang segera dipesan ulang.',
+                    'Perhatikan daftar <b>Stok Menipis</b> agar barang segera dipesan ulang.',
                     'Gunakan <b>Quick Actions</b> untuk langsung membuka fitur yang sering dipakai, seperti Kasir dan Laporan.',
                     '<b>Super Admin:</b> jika ada pendaftar baru, pemberitahuannya tampil di bagian atas Dashboard.',
                 ],
@@ -99,7 +99,7 @@
                 'tips' => ['Teks judul, pembuka, catatan pembayaran, dan penutup invoice diatur Super Admin di <b>Pengaturan Invoice</b>.'],
             ],
             [
-                'id' => 'sales', 'icon' => 'ni ni-chart-bar-32', 'title' => 'Sales (Penjualan)', 'roles' => $all, 'route' => 'sales.index',
+                'id' => 'sales', 'icon' => 'ni ni-chart-bar-32', 'title' => 'Rekap Penjualan', 'roles' => $all, 'route' => 'sales.index',
                 'intro' => 'Ringkasan dan daftar penjualan yang sudah selesai, dengan perbandingan hari ini dan kemarin.',
                 'steps' => [
                     'Lihat total penjualan hari ini dibanding kemarin di bagian atas.',
@@ -110,7 +110,7 @@
         ],
         'Barang & Stok' => [
             [
-                'id' => 'barang', 'icon' => 'ni ni-box-2', 'title' => 'Items (Data Barang)', 'roles' => $admins, 'route' => 'items.index',
+                'id' => 'barang', 'icon' => 'ni ni-box-2', 'title' => 'Barang', 'roles' => $admins, 'route' => 'items.index',
                 'intro' => auth()->user()->canViewCost()
                     ? 'Daftar semua barang yang dijual: nama, SKU, kategori, supplier, harga beli, harga jual, margin, dan stok.'
                     : 'Daftar semua barang yang dijual: nama, SKU, kategori, supplier, harga jual, dan stok. Harga beli dan margin hanya terlihat oleh Super Admin.',
@@ -119,26 +119,26 @@
                     'Untuk memasukkan banyak barang sekaligus, gunakan <b>Import</b> dari file Excel (.xlsx/.csv, maks. 10MB). Ikuti urutan kolom dan contoh template di halaman import.',
                     auth()->user()->canViewCost()
                         ? 'Klik ikon edit untuk mengubah data barang, termasuk harga beli. Untuk berhenti menjual barang, <b>nonaktifkan</b> lewat Edit.'
-                        : 'Klik ikon edit untuk mengubah data barang. Harga beli tidak ada di form Edit: harga beli diperbarui otomatis dari <b>Stock In</b>. Untuk berhenti menjual barang, <b>nonaktifkan</b> lewat Edit.',
+                        : 'Klik ikon edit untuk mengubah data barang. Harga beli tidak ada di form Edit: harga beli diperbarui otomatis dari <b>Stok Masuk</b>. Untuk berhenti menjual barang, <b>nonaktifkan</b> lewat Edit.',
                 ],
                 'tips' => [
                     '<b>Harga beli</b> penting: dipakai untuk menghitung HPP dan laba di laporan. Barang tanpa harga beli akan terlihat seolah untung penuh. Isi harga beli dengan benar saat menambah barang dan di setiap Stock In.',
                     'Barang yang sudah punya riwayat transaksi/stok tidak bisa dihapus agar data lama tetap utuh. Nonaktifkan saja.',
-                    'Stok sebaiknya diubah lewat <b>Stock In</b> atau <b>Stock Adjustment</b>, bukan diedit langsung, supaya tercatat di Kartu Stok.',
+                    'Stok sebaiknya diubah lewat <b>Stok Masuk</b> atau <b>Penyesuaian Stok</b>, bukan diedit langsung, supaya tercatat di Kartu Stok.',
                 ],
             ],
             [
-                'id' => 'kategori', 'icon' => 'ni ni-tag', 'title' => 'Categories & Suppliers', 'roles' => $admins, 'route' => 'categories.index',
+                'id' => 'kategori', 'icon' => 'ni ni-tag', 'title' => 'Kategori & Supplier', 'roles' => $admins, 'route' => 'categories.index',
                 'intro' => 'Kategori mengelompokkan barang (dipakai di laporan per kategori). Supplier adalah pemasok tempat Anda membeli barang.',
                 'steps' => [
-                    'Buka <b>Categories</b>, klik tombol tambah, isi nama (dan kode bila ada), lalu simpan.',
-                    'Buka <b>Suppliers</b>, klik tombol tambah, isi nama, kontak, dan alamat pemasok.',
+                    'Buka <b>Kategori</b>, klik tombol tambah, isi nama (dan kode bila ada), lalu simpan.',
+                    'Buka <b>Supplier</b>, klik tombol tambah, isi nama, kontak, dan alamat pemasok.',
                     'Pilih kategori dan supplier saat menambah barang atau mencatat stok masuk.',
                 ],
                 'tips' => ['Kategori atau supplier yang masih dipakai barang tidak bisa dihapus. Supplier yang punya riwayat stok masuk juga tidak bisa dihapus.'],
             ],
             [
-                'id' => 'stok-masuk', 'icon' => 'ni ni-cart', 'title' => 'Stock In (Barang Masuk)', 'roles' => $admins, 'route' => 'stock-in.index',
+                'id' => 'stok-masuk', 'icon' => 'ni ni-cart', 'title' => 'Stok Masuk', 'roles' => $admins, 'route' => 'stock-in.index',
                 'intro' => 'Mencatat pembelian/penerimaan barang dari supplier. Stok bertambah otomatis.',
                 'steps' => [
                     'Klik tombol tambah, lalu pilih supplier dan tanggal.',
@@ -148,7 +148,7 @@
                 'tips' => ['Salah input? Edit transaksi stok masuknya. Sistem hanya menambah/mengurangi selisihnya, jadi stok tetap akurat.'],
             ],
             [
-                'id' => 'penyesuaian', 'icon' => 'fas fa-sliders-h', 'title' => 'Stock Adjustment (Penyesuaian Stok)', 'roles' => $admins, 'route' => 'stock-adjustments.index',
+                'id' => 'penyesuaian', 'icon' => 'fas fa-sliders-h', 'title' => 'Penyesuaian Stok', 'roles' => $admins, 'route' => 'stock-adjustments.index',
                 'intro' => 'Mengoreksi stok di luar penjualan dan pembelian, misalnya hasil stock opname, barang rusak, kedaluwarsa, hilang, atau ditemukan.',
                 'steps' => [
                     'Klik tombol tambah, lalu pilih barang.',
@@ -179,7 +179,7 @@
         ],
         'Laporan' => [
             [
-                'id' => 'laporan', 'icon' => 'ni ni-chart-pie-35', 'title' => 'Reports (Laporan)', 'roles' => $super, 'route' => 'reports.index',
+                'id' => 'laporan', 'icon' => 'ni ni-chart-pie-35', 'title' => 'Laporan', 'roles' => $super, 'route' => 'reports.index',
                 'intro' => 'Laporan resmi dengan kop toko dan logo, siap dicetak atau diunduh sebagai PDF.',
                 'steps' => [
                     'Cara tercepat: di panel <b>Laporan Penjualan Cepat</b>, pilih tanggal (Harian), bulan (Bulanan), atau tahun (Tahunan), lalu klik <b>Buat</b>.',
@@ -216,13 +216,13 @@
                 ],
             ],
             [
-                'id' => 'profil', 'icon' => 'ni ni-single-02', 'title' => 'Profile Settings', 'roles' => $all, 'route' => 'profile',
+                'id' => 'profil', 'icon' => 'ni ni-single-02', 'title' => 'Profil Saya', 'roles' => $all, 'route' => 'profile',
                 'intro' => 'Mengubah data akun Anda sendiri.',
-                'steps' => ['Buka Profile Settings, lalu ubah nama atau email.', 'Untuk mengganti password, isi password lama, password baru, dan konfirmasinya, lalu simpan.'],
+                'steps' => ['Buka Profil Saya, lalu ubah nama atau email.', 'Untuk mengganti password, isi password lama, password baru, dan konfirmasinya, lalu simpan.'],
                 'tips' => ['Gunakan password yang kuat dan jangan berbagi akun. Setiap tindakan tercatat atas nama akun Anda.'],
             ],
             [
-                'id' => 'pengaturan', 'icon' => 'ni ni-settings-gear-65', 'title' => 'System Settings (Pengaturan Sistem)', 'roles' => $admins, 'route' => 'settings.index',
+                'id' => 'pengaturan', 'icon' => 'ni ni-settings-gear-65', 'title' => 'Pengaturan Sistem', 'roles' => $admins, 'route' => 'settings.index',
                 'intro' => 'Pengaturan toko yang berlaku untuk seluruh aplikasi.',
                 'steps' => [
                     '<b>Toko:</b> nama, alamat, telepon, dan Instagram. Tampil di struk, invoice, dan kop laporan.',
@@ -241,10 +241,10 @@
                     'Atur juga apakah nama kasir ditampilkan di invoice. Kosongkan sebuah teks untuk menyembunyikan bagian tersebut.',
                     'Pratinjau di sebelah kanan berubah langsung saat Anda mengetik. Klik <b>Simpan</b> bila sudah sesuai.',
                 ],
-                'tips' => ['Data toko (nama, alamat, telepon) diambil dari System Settings, bukan dari halaman ini.'],
+                'tips' => ['Data toko (nama, alamat, telepon) diambil dari Pengaturan Sistem, bukan dari halaman ini.'],
             ],
             [
-                'id' => 'pengguna', 'icon' => 'fas fa-users-cog', 'title' => 'User Management', 'roles' => $super, 'route' => 'user-management.index',
+                'id' => 'pengguna', 'icon' => 'fas fa-users-cog', 'title' => 'Manajemen User', 'roles' => $super, 'route' => 'user-management.index',
                 'intro' => 'Mengelola akun pengguna dan hak aksesnya.',
                 'steps' => [
                     'Pendaftar baru muncul dengan status <b>menunggu</b>. Klik <b>Setujui</b> atau <b>Tolak</b>. Pengguna mendapat notifikasi hasilnya.',

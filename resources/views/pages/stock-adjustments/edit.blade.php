@@ -1,7 +1,7 @@
 @extends('layouts.app', ['class' => 'g-sidenav-show bg-gray-100'])
 
 @section('content')
-    @include('layouts.navbars.auth.topnav', ['title' => 'Edit Stock Adjustment'])
+    @include('layouts.navbars.auth.topnav', ['title' => 'Edit Penyesuaian Stok'])
     <div id="alert">
         @include('components.alert')
     </div>

@@ -5,633 +5,180 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Struk Pembayaran - {{ $transaction->transaction_code }}</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="icon" type="image/png" href="/img/yourstudio.png">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        /* Printed on thermal paper: every piece of text is dark ink on white, nothing relies on a
+           background color (browsers drop backgrounds when printing by default). */
+        :root {
+            --brand: #5b3a17;
+            --ink: #2b2420;
+            --muted: #6b625a;
+            --line: #e8e2da;
+            --soft: #faf6f1;
+            --danger: #b83a35;
         }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
             font-size: 13px;
             line-height: 1.5;
-            margin: 0;
-            padding: 20px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: var(--ink);
+            background: #efe9e2;
             min-height: 100vh;
+            padding: 24px 12px 40px;
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: center;
+            font-variant-numeric: tabular-nums;
         }
-        
+
         .receipt-container {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-            overflow: hidden;
             position: relative;
-        }
-
-        .receipt-container::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 4px;
-            background: linear-gradient(90deg, #667eea, #764ba2, #f093fb);
-        }
-        
-        .receipt {
-            max-width: 320px;
-            margin: 0 auto;
-            background: white;
-            padding: 25px;
-            position: relative;
-        }
-        
-        .header {
-            text-align: center;
-            margin-bottom: 15px;
-            padding-bottom: 10px;
-            position: relative;
-        }
-
-        .header::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 60px;
-            height: 2px;
-            background: linear-gradient(90deg, #667eea, #764ba2);
-            border-radius: 2px;
-        }
-        
-        .logo {
-            width: 110px;
-            height: 110px;
-            border-radius: 50%;
-            margin: 0 auto 15px;
-            display: block;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
-            border: none;
-            background: transparent;
-            padding: 0;
-        }
-
-        .logo img {
             width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            object-fit: cover;
+            max-width: 360px;
+            background: #fff;
+            border: 1px solid var(--line);
+            border-radius: 12px;
         }
-        
-        .store-name {
-            font-size: 20px;
-            font-weight: 700;
-            margin-bottom: 8px;
-            color: #2d3748;
-            letter-spacing: 1px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        
+        .receipt { padding: 24px 22px; }
+
         .copy-indicator {
             position: absolute;
-            top: 20px;
-            right: 20px;
-            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
-            color: white;
-            padding: 8px 16px;
-            border-radius: 20px;
+            top: 14px;
+            right: 14px;
+            border: 2px solid var(--ink);
+            color: var(--ink);
+            padding: 2px 10px;
+            border-radius: 6px;
             font-size: 12px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
-            transform: rotate(15deg);
-            z-index: 10;
-        }
-        
-        .copy-indicator::before {
-            content: '';
-            position: absolute;
-            top: -5px;
-            left: -5px;
-            right: -5px;
-            bottom: -5px;
-            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
-            border-radius: 25px;
-            z-index: -1;
-            opacity: 0.3;
-        }
-        
-        .store-info {
-            font-size: 11px;
-            line-height: 1.4;
-            margin-bottom: 3px;
-            color: #718096;
-            font-weight: 400;
+            font-weight: 800;
         }
 
-        .social-info {
-            display: inline-flex;
-            align-items: center;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 10px;
-            font-weight: 500;
-            margin-top: 4px;
-        }
+        .header { text-align: center; margin-bottom: 14px; }
+        .logo { width: 104px; height: 104px; margin: 0 auto 10px; }
+        .logo img { width: 100%; height: 100%; object-fit: contain; }
+        .store-name { font-size: 19px; font-weight: 800; color: var(--brand); margin-bottom: 4px; }
+        .store-info { font-size: 11px; color: var(--muted); }
+        .social-info { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--ink); }
 
-        .social-info i {
-            margin-right: 5px;
-        }
-        
-        .separator {
-            border: none;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, #e2e8f0, transparent);
-            margin: 10px 0;
-            position: relative;
-        }
+        .separator { border: 0; border-top: 1px dashed #bfb3a5; margin: 12px 0; }
+        .separator.dotted { border-top-style: dotted; }
 
-        .separator.dotted {
-            background: none;
-            border-top: 2px dotted #e2e8f0;
-        }
+        .transaction-info { margin-bottom: 12px; }
+        .transaction-info .info-line { display: flex; gap: 6px; margin-bottom: 3px; font-size: 11px; }
+        .transaction-info .info-label { width: 72px; flex-shrink: 0; color: var(--muted); }
+        .transaction-info .info-colon { display: none; }
+        .transaction-info .info-value { flex: 1; font-weight: 700; word-break: break-word; }
+        .info-icon { display: none; }
 
-        .separator::before {
-            content: '';
-            position: absolute;
-            left: -25px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 15px;
-            height: 15px;
-            background: white;
-            border-radius: 50%;
-            border: 2px solid #e2e8f0;
-        }
-
-        .separator::after {
-            content: '';
-            position: absolute;
-            right: -25px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 15px;
-            height: 15px;
-            background: white;
-            border-radius: 50%;
-            border: 2px solid #e2e8f0;
-        }
-        
-        .transaction-info {
-            background: #f8fafc;
-            padding: 15px;
-            border-radius: 12px;
-            margin-bottom: 15px;
-            border: 1px solid #e2e8f0;
-        }
-        
-        .transaction-info .info-line {
-            display: flex;
-            margin-bottom: 8px;
-            align-items: center;
-        }
-
-        .transaction-info .info-line:last-child {
-            margin-bottom: 0;
-        }
-        
-        .transaction-info .info-label {
-            width: 80px;
-            flex-shrink: 0;
-            font-weight: 500;
-            color: #4a5568;
-            font-size: 11px;
-        }
-        
-        .transaction-info .info-colon {
-            width: 15px;
-            flex-shrink: 0;
-            color: #718096;
-            font-weight: 500;
-        }
-        
-        .transaction-info .info-value {
-            flex: 1;
-            font-weight: 600;
-            color: #2d3748;
-            font-size: 11px;
-        }
-
-        .info-icon {
-            width: 16px;
-            height: 16px;
-            margin-right: 8px;
-            color: #667eea;
-            font-size: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
         .items-header {
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white;
-            padding: 12px 15px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 600;
-            margin-bottom: 15px;
+            border-top: 1px solid var(--ink);
+            border-bottom: 1px solid var(--ink);
+            padding: 5px 0;
+            margin-bottom: 6px;
+            font-size: 11px;
+            font-weight: 800;
         }
-        
-        .items-header div {
+        .items-header div, .item-line {
             display: grid;
-            grid-template-columns: 2fr 1fr 1fr 1fr;
-            gap: 10px;
-            align-items: center;
+            grid-template-columns: minmax(0, 2.2fr) 0.6fr 1.2fr 1.3fr;
+            gap: 6px;
+            align-items: start;
         }
+        .items-header span:nth-child(2) { text-align: center; }
+        .items-header span:nth-child(n+3) { text-align: right; }
+        .items-header i { display: none; }
 
-        .items-header i {
-            margin-right: 8px;
-        }
-        
-        .items {
-            margin-bottom: 20px;
-        }
-        
-        .item {
-            margin-bottom: 12px;
-            padding: 12px;
-            background: #f8fafc;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-            transition: all 0.2s ease;
-        }
+        .items { margin-bottom: 6px; }
+        .item { padding: 5px 0; border-bottom: 1px dotted var(--line); font-size: 12px; }
+        .item:last-child { border-bottom: 0; }
+        .item-name { font-weight: 600; word-break: break-word; }
+        .item-qty { text-align: center; }
+        .item-price, .item-total { text-align: right; }
+        .item-total { font-weight: 700; }
 
-        .item:hover {
-            background: #edf2f7;
-            border-color: #cbd5e0;
-        }
-        
-        .item-line {
-            display: grid;
-            grid-template-columns: 2fr 1fr 1fr 1fr;
-            gap: 10px;
-            align-items: center;
-        }
-        
-        .item-name {
-            font-weight: 500;
-            color: #2d3748;
-            font-size: 12px;
-        }
-        
-        .item-qty {
-            text-align: center;
-            font-weight: 600;
-            color: #4a5568;
-            font-size: 12px;
-        }
-        
-        .item-price {
-            text-align: right;
-            font-weight: 600;
-            color: #667eea;
-            font-size: 12px;
-        }
-        
-        .item-total {
-            text-align: right;
-            font-weight: 600;
-            color: #2d3748;
-            font-size: 12px;
-        }
-        
-        .totals {
-            background: linear-gradient(135deg, #48bb78, #38a169);
-            color: white;
-            padding: 20px 25px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            box-shadow: 0 4px 12px rgba(72, 187, 120, 0.3);
-        }
-        
+        .totals { margin: 4px 0 12px; }
+        .sub-line { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
         .total-line {
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            font-size: 14px;
-            font-weight: 600;
+            align-items: baseline;
+            gap: 10px;
+            border-top: 2px solid var(--ink);
+            padding-top: 6px;
+            margin-top: 4px;
+            font-weight: 800;
         }
-        
-        .total-label {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            padding-right: 15px;
-        }
+        .total-label { font-size: 13px; }
+        .total-amount { font-size: 17px; color: var(--brand); }
 
-        .total-label i {
-            margin-right: 8px;
-            font-size: 12px;
-        }
-        
-        .total-amount {
-            min-width: 100px;
-            text-align: right;
-            font-size: 15px;
-            font-weight: 700;
-            padding-left: 10px;
-        }
-        
-        .payment-info {
-            background: #edf2f7;
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-            text-align: center;
-            border: 2px solid #e2e8f0;
-        }
-
-        .payment-method {
-            display: inline-flex;
-            align-items: center;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-weight: 600;
-            font-size: 12px;
-        }
-
-        .payment-method i {
-            margin-right: 6px;
-        }
-        
-        .slogan {
-            text-align: center;
-            font-style: italic;
-            margin: 20px 0;
-            font-size: 13px;
-            color: #667eea;
-            font-weight: 500;
-            position: relative;
-            padding: 15px 0;
-        }
-
-        .slogan::before,
-        .slogan::after {
-            content: '✨';
-            position: absolute;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 16px;
-        }
-
-        .slogan::before {
-            left: 20px;
-        }
-
-        .slogan::after {
-            right: 20px;
-        }
-        
-        .footer {
-            text-align: center;
-            margin-top: 25px;
-            padding-top: 20px;
-            border-top: 2px solid #e2e8f0;
-        }
-        
-        .thank-you {
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            font-weight: 600;
-            font-size: 14px;
-            line-height: 1.4;
-        }
-
-        .date-time {
-            margin-top: 15px;
-            font-size: 10px;
-            color: #718096;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .date-time i {
-            margin-right: 5px;
-            color: #667eea;
-        }
-        
-        /* Action Buttons */
-        .action-buttons {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 15px;
-            margin-top: 25px;
-            padding-top: 20px;
-            border-top: 1px solid #e2e8f0;
-        }
-        
-        .btn-print, .btn-finish {
-            flex: 1;
-            padding: 12px 20px;
-            border: none;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        
-        .btn-print {
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white;
-            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-        }
-        
-        .btn-print:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
-        }
-        
-        .btn-finish {
-            background: linear-gradient(135deg, #48bb78, #38a169);
-            color: white;
-            box-shadow: 0 4px 15px rgba(72, 187, 120, 0.3);
-        }
-        
-        .btn-finish:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(72, 187, 120, 0.4);
-        }
-
-        .sub-line {
-            display: flex;
-            justify-content: space-between;
-            font-size: 12px;
-            color: #4a5568;
-            margin-bottom: 4px;
-        }
+        .payment-info { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+        .payment-info .payment-label { color: var(--muted); }
+        .payment-method { font-weight: 800; }
 
         .cancelled-stamp {
-            margin: 10px auto;
+            margin: 6px auto 12px;
             width: fit-content;
-            padding: 4px 14px;
-            border: 3px solid #e53e3e;
-            color: #e53e3e;
+            padding: 3px 12px;
+            border: 3px solid var(--danger);
+            color: var(--danger);
             font-weight: 800;
-            letter-spacing: 3px;
+            letter-spacing: 2px;
             transform: rotate(-4deg);
         }
 
-        .btn-invoice {
-            flex: 1 1 100%;
-            padding: 10px 20px;
-            border: 1px solid #5b3a17;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 600;
-            color: #5b3a17;
-            background: #faf6f1;
-            text-decoration: none;
+        .slogan { text-align: center; font-style: italic; font-size: 12px; color: var(--ink); margin: 10px 0; }
+        .footer { text-align: center; margin-top: 10px; }
+        .thank-you { font-weight: 700; font-size: 13px; color: var(--brand); line-height: 1.4; }
+        .date-time { margin-top: 10px; font-size: 10px; color: var(--muted); }
+
+        /* Screen-only actions */
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--line);
+        }
+        .action-buttons button, .action-buttons a {
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            transition: all 0.3s ease;
+            min-height: 44px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font: 700 14px 'Nunito', system-ui, sans-serif;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background-color .15s ease, color .15s ease;
         }
-
-        .btn-invoice:hover {
-            background: #5b3a17;
-            color: white;
-        }
+        .btn-print { background: var(--brand); color: #fff; border: 1px solid var(--brand); }
+        .btn-print:hover { background: #472d11; }
+        .btn-finish { background: #fff; color: var(--ink); border: 1px solid #d6cbbd; }
+        .btn-finish:hover { background: var(--soft); }
+        .btn-invoice { grid-column: 1 / -1; background: var(--soft); color: var(--brand); border: 1px solid var(--line); }
+        .btn-invoice:hover { background: #f3e7da; }
+        .action-buttons :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
         @media print {
-            body {
-                padding: 0;
-                background: white;
-            }
-            
-            .receipt-container {
-                box-shadow: none;
-                border-radius: 0;
-            }
-
-            .receipt {
-                max-width: none;
-                margin: 0;
-                padding: 15px;
-            }
-            
-            .logo {
-                width: 180px !important;
-                height: 180px !important;
-                margin: 0 auto 25px !important;
-                border: none !important;
-                background: transparent !important;
-            }
-            
-            .store-name {
-                font-size: 28px !important;
-                margin-bottom: 15px !important;
-                font-weight: 800 !important;
-            }
-            
-            .store-info {
-                font-size: 13px !important;
-                margin-bottom: 5px !important;
-            }
-            
-            .social-info {
-                font-size: 12px !important;
-                padding: 8px 16px !important;
-            }
-            
-            .no-print {
-                display: none !important;
-            }
-
-                    .separator::before,
-        .separator::after {
-            display: none;
-        }
-        
-        .action-buttons {
-            display: none;
-        }
-        }
-        
-        .print-button {
-            position: fixed;
-            top: 30px;
-            right: 30px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white;
-            border: none;
-            padding: 15px 25px;
-            border-radius: 50px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
-            transition: all 0.3s ease;
-            z-index: 1000;
-        }
-        
-        .print-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 12px 25px rgba(102, 126, 234, 0.4);
-        }
-
-        .print-button i {
-            margin-right: 8px;
-        }
-
-        /* Animation for receipt entrance */
-        .receipt-container {
-            animation: slideUp 0.6s ease-out;
-        }
-
-        @keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            body { display: block; padding: 0; background: #fff; }
+            .receipt-container { max-width: none; border: 0; border-radius: 0; }
+            .receipt { padding: 4px 6px; }
+            .logo { width: 150px; height: 150px; }
+            .store-name { font-size: 24px; color: #000; }
+            .store-info { font-size: 12px; color: #000; }
+            .total-amount, .thank-you { color: #000; }
+            .no-print, .action-buttons { display: none !important; }
         }
     </style>
 </head>
 <body>
-    <button class="print-button no-print" onclick="window.print()">
-        <i class="fas fa-print"></i> Cetak Struk
-    </button>
-
-    <div class="receipt-container">
+    <main class="receipt-container">
         @if(isset($isCopy) && $isCopy)
             <div class="copy-indicator">COPY</div>
         @endif
@@ -639,7 +186,7 @@
             <!-- Header -->
             <div class="header">
                 <div class="logo">
-                    <img src="{{ asset('img/strukyourstudio.png') }}" alt="YOUR STUDIO">
+                    <img src="{{ asset('img/strukyourstudio.png') }}" alt="YOUR STUDIO" width="104" height="104">
                 </div>
                 @php
                     // Store details come from System Settings
@@ -651,7 +198,7 @@
                     $receiptFooter = $systemSettings['receipt_footer'] ?? '';
                     $autoPrint = filter_var($systemSettings['auto_print_receipt'] ?? true, FILTER_VALIDATE_BOOLEAN);
                 @endphp
-                <div class="store-name">{{ $storeName }}</div>
+                <h1 class="store-name">{{ $storeName }}</h1>
                 @if($storeAddress !== '' || $storePhone !== '')
                 <div class="store-info">
                     @if($storeAddress !== ''){{ $storeAddress }}@endif
@@ -661,7 +208,7 @@
                 @endif
                 @if($storeInstagram !== '')
                 <div class="social-info">
-                    <i class="fab fa-instagram"></i> {{ $storeInstagram }}
+                    <i class="fab fa-instagram" aria-hidden="true"></i> {{ $storeInstagram }}
                 </div>
                 @endif
             </div>
@@ -704,9 +251,9 @@
             <!-- Items Header -->
             <div class="items-header">
                 <div>
-                    <span><i class="fas fa-shopping-bag"></i>Barang</span>
+                    <span>Barang</span>
                     <span>Qty</span>
-                    <span>Harga/Item</span>
+                    <span>Harga</span>
                     <span>Total</span>
                 </div>
             </div>
@@ -740,15 +287,15 @@
                 </div>
                 @endif
                 <div class="total-line">
-                    <span class="total-label"><i class="fas fa-calculator"></i>TOTAL PEMBAYARAN</span>
+                    <span class="total-label">TOTAL</span>
                     <span class="total-amount">Rp {{ number_format($transaction->total_amount, 0, ',', '.') }}</span>
                 </div>
             </div>
 
             <!-- Payment Info -->
             <div class="payment-info">
+                <span class="payment-label">Pembayaran</span>
                 <div class="payment-method">
-                    <i class="fas fa-credit-card"></i>
                     {{ ['cash' => 'TUNAI', 'card' => 'KARTU', 'transfer' => 'TRANSFER', 'qris' => 'QRIS'][$transaction->payment_method] ?? strtoupper($transaction->payment_method) }}
                 </div>
             </div>
@@ -770,28 +317,27 @@
                 </div>
                 @endif
                 <div class="date-time">
-                    <i class="far fa-clock"></i>
                     Dicetak pada {{ now()->setTimezone('Asia/Jakarta')->format('d-m-Y H:i:s') }} WIB
                 </div>
             </div>
             
             <!-- Action Buttons -->
             <div class="action-buttons">
-                <button class="btn-print" onclick="printReceipt()">
-                    <i class="fas fa-print"></i>
-                    Print Struk
+                <button type="button" class="btn-print" onclick="printReceipt()">
+                    <i class="fas fa-print" aria-hidden="true"></i>
+                    Cetak Struk
                 </button>
-                <button class="btn-finish" onclick="finishTransaction()">
-                    <i class="fas fa-check-circle"></i>
+                <button type="button" class="btn-finish" onclick="finishTransaction()">
+                    <i class="fas fa-check" aria-hidden="true"></i>
                     Selesai
                 </button>
-                <a class="btn-invoice" href="{{ route('kasir.invoice', $transaction->id) }}" target="_blank">
-                    <i class="fas fa-file-invoice"></i>
+                <a class="btn-invoice" href="{{ route('kasir.invoice', $transaction->id) }}" target="_blank" rel="noopener">
+                    <i class="fas fa-file-invoice" aria-hidden="true"></i>
                     Cetak Invoice (A4)
                 </a>
             </div>
         </div>
-    </div>
+    </main>
 
     <script>
         // Auto print after a sale follows System Settings > Cetak Struk Otomatis.
@@ -809,34 +355,19 @@
             window.print();
         }
 
-        // Finish transaction function
+        // Finish: the sale is already saved, this only confirms and goes to the history
         function finishTransaction() {
-            // Show success notification
+            const go = () => { window.location.href = '/transaction-history'; };
+            if (!window.Swal) return go();
             Swal.fire({
-                title: 'Transaksi Selesai!',
-                text: 'Struk telah dicetak dan transaksi masuk ke histori',
+                title: 'Transaksi selesai',
+                text: 'Transaksi sudah tersimpan di Riwayat Transaksi.',
                 icon: 'success',
-                confirmButtonText: 'OK',
+                confirmButtonText: 'Buka Riwayat',
+                confirmButtonColor: '#5b3a17',
                 allowOutsideClick: false
-            }).then((result) => {
-                // Redirect to transaction history
-                window.location.href = '/transaction-history';
-            });
+            }).then(go);
         }
-
-        // Add some interactivity
-        document.addEventListener('DOMContentLoaded', function() {
-            // Add hover effect to items
-            const items = document.querySelectorAll('.item');
-            items.forEach(item => {
-                item.addEventListener('mouseenter', function() {
-                    this.style.transform = 'translateX(5px)';
-                });
-                item.addEventListener('mouseleave', function() {
-                    this.style.transform = 'translateX(0)';
-                });
-            });
-        });
     </script>
 </body>
 </html>

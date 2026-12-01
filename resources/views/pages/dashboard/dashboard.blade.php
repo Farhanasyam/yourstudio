@@ -10,13 +10,13 @@
         <div class="col-12">
             <div class="alert alert-warning alert-dismissible fade show" role="alert">
                 <div class="d-flex align-items-center">
-                    <i class="fas fa-users me-2"></i>
-                    <strong>Perhatian!</strong> Ada {{ $pendingUsers->count() }} user baru yang menunggu persetujuan.
+                    <i class="fas fa-users me-2" aria-hidden="true"></i>
+                    <span><strong>Perhatian:</strong> ada {{ $pendingUsers->count() }} user baru yang menunggu persetujuan.</span>
                     <a href="{{ route('user-management.index', ['approval_status' => 'pending']) }}" class="btn btn-sm btn-warning ms-3">
-                        <i class="fas fa-eye"></i> Lihat
+                        Tinjau
                     </a>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
             </div>
         </div>
     </div>
@@ -45,16 +45,16 @@
                         <div class="col-8">
                             <div class="numbers">
                                 <a href="{{ route('sales.index', ['start_date' => $today, 'end_date' => $today]) }}" class="stretched-link">
-                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">{{ $mine ? 'Penjualan Saya Hari Ini' : "Today's Sales" }}</p>
+                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">{{ $mine ? 'Penjualan Saya Hari Ini' : 'Penjualan Hari Ini' }}</p>
                                 </a>
                                 <h5 class="font-weight-bolder">Rp {{ number_format($todaySales) }}</h5>
                                 <p class="mb-0 text-sm">
                                     @if($salesGrowth > 0)
-                                        <span class="text-success text-sm font-weight-bolder">+{{ number_format($salesGrowth, 1) }}%</span> vs yesterday
+                                        <span class="text-success text-sm font-weight-bolder">+{{ number_format($salesGrowth, 1) }}%</span> dibanding kemarin
                                     @elseif($salesGrowth < 0)
-                                        <span class="text-danger text-sm font-weight-bolder">{{ number_format($salesGrowth, 1) }}%</span> vs yesterday
+                                        <span class="text-danger text-sm font-weight-bolder">{{ number_format($salesGrowth, 1) }}%</span> dibanding kemarin
                                     @else
-                                        <span class="text-secondary text-sm font-weight-bolder">0%</span> vs yesterday
+                                        <span class="text-secondary text-sm font-weight-bolder">0%</span> dibanding kemarin
                                     @endif
                                 </p>
                             </div>
@@ -76,16 +76,16 @@
                             <div class="numbers">
                                 @if($user->canManageItems())
                                     <a href="{{ route('items.index') }}" class="stretched-link">
-                                        <p class="text-sm mb-0 text-uppercase font-weight-bold">Total Items</p>
+                                        <p class="text-sm mb-0 text-uppercase font-weight-bold">Jumlah Barang</p>
                                     </a>
                                 @else
-                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">Total Items</p>
+                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">Jumlah Barang</p>
                                 @endif
                                 <h5 class="font-weight-bolder">{{ number_format($totalItems) }}</h5>
                                 <p class="mb-0 text-sm">
                                     @if($user->canManageItems())
                                         <a href="{{ route('items.index', ['stock_status' => 'low_stock']) }}" class="stat-sublink text-dark">
-                                            <span class="text-warning text-sm font-weight-bolder">{{ number_format($lowStockCount) }}</span> low stock
+                                            <span class="text-warning text-sm font-weight-bolder">{{ number_format($lowStockCount) }}</span> menipis
                                         </a>
                                         &middot;
                                         <a href="{{ route('items.index', ['stock_status' => 'out_of_stock']) }}" class="stat-sublink text-dark">
@@ -93,7 +93,7 @@
                                         </a>
                                     @else
                                         <a href="#low-stock-items" class="stat-sublink text-dark">
-                                            <span class="text-warning text-sm font-weight-bolder">{{ number_format($lowStockCount) }}</span> low stock
+                                            <span class="text-warning text-sm font-weight-bolder">{{ number_format($lowStockCount) }}</span> menipis
                                             &middot;
                                             <span class="text-danger text-sm font-weight-bolder">{{ number_format($outOfStockCount) }}</span> habis
                                         </a>
@@ -118,19 +118,19 @@
                             <div class="numbers">
                                 @if($user->canManageItems())
                                     <a href="{{ route('suppliers.index', ['is_active' => 1]) }}" class="stretched-link">
-                                        <p class="text-sm mb-0 text-uppercase font-weight-bold">Active Suppliers</p>
+                                        <p class="text-sm mb-0 text-uppercase font-weight-bold">Supplier Aktif</p>
                                     </a>
                                 @else
-                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">Active Suppliers</p>
+                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">Supplier Aktif</p>
                                 @endif
                                 <h5 class="font-weight-bolder">{{ number_format($totalSuppliers) }}</h5>
                                 <p class="mb-0 text-sm">
                                     @if($user->canManageItems())
                                         <a href="{{ route('stock-in.index', ['start_date' => now()->subDays(30)->toDateString()]) }}" class="stat-sublink text-dark">
-                                            <span class="text-success text-sm font-weight-bolder">{{ number_format($recentDeliveriesCount) }}</span> deliveries (30 hari)
+                                            <span class="text-success text-sm font-weight-bolder">{{ number_format($recentDeliveriesCount) }}</span> pengiriman (30 hari)
                                         </a>
                                     @else
-                                        <span class="text-success text-sm font-weight-bolder">{{ number_format($recentDeliveriesCount) }}</span> deliveries (30 hari)
+                                        <span class="text-success text-sm font-weight-bolder">{{ number_format($recentDeliveriesCount) }}</span> pengiriman (30 hari)
                                     @endif
                                 </p>
                             </div>
@@ -152,19 +152,19 @@
                             <div class="numbers">
                                 @if($user->isSuperAdmin())
                                     <a href="{{ route('user-management.index') }}" class="stretched-link">
-                                        <p class="text-sm mb-0 text-uppercase font-weight-bold">System Users</p>
+                                        <p class="text-sm mb-0 text-uppercase font-weight-bold">Pengguna</p>
                                     </a>
                                 @else
-                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">System Users</p>
+                                    <p class="text-sm mb-0 text-uppercase font-weight-bold">Pengguna</p>
                                 @endif
                                 <h5 class="font-weight-bolder">{{ number_format($totalUsers) }}</h5>
                                 <p class="mb-0 text-sm">
                                     @if($user->isSuperAdmin())
                                         <a href="{{ route('user-management.index', ['approval_status' => 'pending']) }}" class="stat-sublink text-dark">
-                                            <span class="text-info text-sm font-weight-bolder">{{ $pendingUsers->count() }}</span> pending approvals
+                                            <span class="text-info text-sm font-weight-bolder">{{ $pendingUsers->count() }}</span> menunggu persetujuan
                                         </a>
                                     @else
-                                        <span class="text-info text-sm font-weight-bolder">{{ $pendingUsers->count() }}</span> pending approvals
+                                        <span class="text-info text-sm font-weight-bolder">{{ $pendingUsers->count() }}</span> menunggu persetujuan
                                     @endif
                                 </p>
                             </div>
@@ -185,38 +185,38 @@
         <div class="col-12">
             <div class="card">
                 <div class="card-header pb-0">
-                    <h6>Quick Actions</h6>
+                    <h6>Aksi Cepat</h6>
                 </div>
                 <div class="card-body p-3">
                     <div class="row">
                         {{-- Only show actions the current role can open --}}
                         <div class="col-md-3">
                             <a href="{{ route('kasir.index') }}" class="btn btn-primary w-100 mb-2">
-                                <i class="fas fa-cart-plus me-2"></i> New Sale
+                                <i class="fas fa-cash-register me-2" aria-hidden="true"></i> Transaksi Baru
                             </a>
                         </div>
                         @if($user->canManageItems())
                         <div class="col-md-3">
-                            <a href="{{ route('stock-in.create') }}" class="btn btn-success w-100 mb-2">
-                                <i class="fas fa-box me-2"></i> Stock In
+                            <a href="{{ route('stock-in.create') }}" class="btn btn-outline-primary w-100 mb-2">
+                                <i class="fas fa-dolly me-2" aria-hidden="true"></i> Catat Stok Masuk
                             </a>
                         </div>
                         <div class="col-md-3">
-                            <a href="{{ route('items.create') }}" class="btn btn-info w-100 mb-2">
-                                <i class="fas fa-plus-circle me-2"></i> Add Item
+                            <a href="{{ route('items.create') }}" class="btn btn-outline-primary w-100 mb-2">
+                                <i class="fas fa-plus me-2" aria-hidden="true"></i> Tambah Barang
                             </a>
                         </div>
                         @else
                         <div class="col-md-3">
-                            <a href="{{ route('transaction-history.index') }}" class="btn btn-success w-100 mb-2">
-                                <i class="fas fa-list me-2"></i> Transaction History
+                            <a href="{{ route('transaction-history.index') }}" class="btn btn-outline-primary w-100 mb-2">
+                                <i class="fas fa-receipt me-2" aria-hidden="true"></i> Riwayat Transaksi
                             </a>
                         </div>
                         @endif
                         @if($user->canViewReports())
                         <div class="col-md-3">
-                            <a href="{{ route('reports.index') }}" class="btn btn-warning w-100 mb-2">
-                                <i class="fas fa-chart-line me-2"></i> View Reports
+                            <a href="{{ route('reports.index') }}" class="btn btn-outline-primary w-100 mb-2">
+                                <i class="fas fa-file-lines me-2" aria-hidden="true"></i> Buka Laporan
                             </a>
                         </div>
                         @endif
@@ -228,62 +228,19 @@
 
     <!-- Charts -->
     <div class="row mb-4">
-        <div class="col-lg-8">
+        <div class="col-12">
             <div class="card">
                 <div class="card-header pb-0">
-                    <h6>Business Overview</h6>
-                </div>
-                <div class="card-body p-3">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="card bg-gradient-info">
-                                <div class="card-body p-3">
-                                    <div class="row">
-                                        <div class="col-8">
-                                            <div class="numbers">
-                                                <p class="text-sm mb-0 text-white text-uppercase font-weight-bold">Total Items</p>
-                                                <h5 class="font-weight-bolder text-white">{{ number_format($totalItems) }}</h5>
-                                            </div>
-                                        </div>
-                                        <div class="col-4 text-end">
-                                            <div class="icon icon-shape bg-white shadow text-center rounded-circle">
-                                                <i class="ni ni-box-2 text-lg text-info opacity-10" aria-hidden="true"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="card bg-gradient-warning">
-                                <div class="card-body p-3">
-                                    <div class="row">
-                                        <div class="col-8">
-                                            <div class="numbers">
-                                                <p class="text-sm mb-0 text-white text-uppercase font-weight-bold">Total Categories</p>
-                                                <h5 class="font-weight-bolder text-white">{{ number_format($totalCategories) }}</h5>
-                                            </div>
-                                        </div>
-                                        <div class="col-4 text-end">
-                                            <div class="icon icon-shape bg-white shadow text-center rounded-circle">
-                                                <i class="ni ni-tag text-lg text-warning opacity-10" aria-hidden="true"></i>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header pb-0">
-                    <h6>Items by Category</h6>
+                    <h6 class="mb-0">Jumlah barang per kategori</h6>
                 </div>
                 <div class="card-body">
-                    <canvas id="itemsByCategoryChart" height="300"></canvas>
+                    @if($itemsByCategory->isEmpty())
+                        <p class="text-sm text-muted mb-0">Belum ada barang. Tambahkan barang dan pilih kategorinya untuk melihat sebarannya di sini.</p>
+                    @else
+                        <div style="position: relative; height: {{ max(180, $itemsByCategory->count() * 30) }}px;">
+                            <canvas id="itemsByCategoryChart" role="img" aria-label="Jumlah barang per kategori"></canvas>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -293,17 +250,17 @@
         <div class="col-lg-6 mb-4">
             <div class="card">
                 <div class="card-header pb-0">
-                    <h6>{{ $mine ? 'Transaksi Terakhir Saya' : 'Recent Sales' }}</h6>
+                    <h6>{{ $mine ? 'Transaksi Terakhir Saya' : 'Penjualan Terakhir' }}</h6>
                 </div>
                 <div class="card-body p-3">
                     <div class="table-responsive">
                         <table class="table align-items-center mb-0">
                             <thead>
                                 <tr>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Transaction Code</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Cashier</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Total Amount</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Date</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Kode Transaksi</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Kasir</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Total</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Tanggal</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -328,7 +285,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="4" class="text-center">No recent sales found</td>
+                                    <td colspan="4" class="text-center text-sm text-muted py-4">Belum ada penjualan. Transaksi dari menu Kasir akan muncul di sini.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
@@ -342,7 +299,7 @@
             <div class="card">
                 <div class="card-header pb-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
                     <div>
-                        <h6 class="mb-0">Low Stock Items</h6>
+                        <h6 class="mb-0">Stok Menipis</h6>
                         <p class="text-xs text-secondary mb-0">
                             <span class="text-danger font-weight-bold">{{ number_format($outOfStockCount) }} habis</span>
                             &middot;
@@ -364,9 +321,9 @@
                         <table class="table align-items-center mb-0">
                             <thead>
                                 <tr>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Item Name</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Category</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Stock / Min</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Nama Barang</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Kategori</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Stok / Min</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Status</th>
                                 </tr>
                             </thead>
@@ -400,7 +357,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="4" class="text-center">No low stock items found</td>
+                                    <td colspan="4" class="text-center text-sm text-muted py-4">Semua stok aman. Barang di bawah stok minimum akan muncul di sini.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
@@ -416,17 +373,17 @@
         <div class="col-lg-6 mb-4">
             <div class="card">
                 <div class="card-header pb-0">
-                    <h6>Recent Stock Ins</h6>
+                    <h6>Stok Masuk Terakhir</h6>
                 </div>
                 <div class="card-body p-3">
                     <div class="table-responsive">
                         <table class="table align-items-center mb-0">
                             <thead>
                                 <tr>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Stock In ID</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">No.</th>
                                     <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Supplier</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Total Amount</th>
-                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Date</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Total</th>
+                                    <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Tanggal</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -451,7 +408,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="4" class="text-center">No recent stock ins found</td>
+                                    <td colspan="4" class="text-center text-sm text-muted py-4">Belum ada stok masuk. Catat lewat menu Stok Masuk.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
@@ -468,22 +425,22 @@
         <div class="col-lg-12 mb-4">
             <div class="card">
                 <div class="card-header pb-0">
-                    <h6>{{ $mine ? 'Statistik Penjualan Saya' : 'Sales Statistics' }}</h6>
+                    <h6>{{ $mine ? 'Statistik Penjualan Saya' : 'Statistik Penjualan' }}</h6>
                 </div>
                 <div class="card-body p-3">
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="card bg-gradient-primary">
+                            <div class="card">
                                 <div class="card-body p-3">
                                     <div class="row">
                                         <div class="col-8">
                                             <div class="numbers">
-                                                <p class="text-sm mb-0 text-white text-uppercase font-weight-bold">{{ $mine ? 'Penjualan Saya Bulan Ini' : 'Current Month Sales' }}</p>
-                                                <h5 class="font-weight-bolder text-white">Rp {{ number_format($currentMonthSales) }}</h5>
+                                                <p class="text-sm mb-0 text-uppercase font-weight-bold">{{ $mine ? 'Penjualan Saya Bulan Ini' : 'Penjualan Bulan Ini' }}</p>
+                                                <h5 class="font-weight-bolder mb-0">Rp {{ number_format($currentMonthSales) }}</h5>
                                             </div>
                                         </div>
                                         <div class="col-4 text-end">
-                                            <div class="icon icon-shape bg-white shadow text-center rounded-circle">
+                                            <div class="icon icon-shape bg-gradient-primary text-center rounded-circle">
                                                 <i class="ni ni-money-coins text-lg text-primary opacity-10" aria-hidden="true"></i>
                                             </div>
                                         </div>
@@ -492,17 +449,17 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="card bg-gradient-success">
+                            <div class="card">
                                 <div class="card-body p-3">
                                     <div class="row">
                                         <div class="col-8">
                                             <div class="numbers">
-                                                <p class="text-sm mb-0 text-white text-uppercase font-weight-bold">{{ $mine ? 'Total Penjualan Saya' : 'Total Sales' }}</p>
-                                                <h5 class="font-weight-bolder text-white">Rp {{ number_format($totalSales) }}</h5>
+                                                <p class="text-sm mb-0 text-uppercase font-weight-bold">{{ $mine ? 'Total Penjualan Saya' : 'Total Penjualan' }}</p>
+                                                <h5 class="font-weight-bolder mb-0">Rp {{ number_format($totalSales) }}</h5>
                                             </div>
                                         </div>
                                         <div class="col-4 text-end">
-                                            <div class="icon icon-shape bg-white shadow text-center rounded-circle">
+                                            <div class="icon icon-shape bg-gradient-primary text-center rounded-circle">
                                                 <i class="ni ni-chart-bar-32 text-lg text-success opacity-10" aria-hidden="true"></i>
                                             </div>
                                         </div>
@@ -525,27 +482,29 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
 
-    // Items by Category Chart
-    const itemsByCategoryCtx = document.getElementById('itemsByCategoryChart').getContext('2d');
-    new Chart(itemsByCategoryCtx, {
-        type: 'doughnut',
+    // Items by Category: bars read better than a 12-slice donut and need no color legend
+    const itemsByCategoryEl = document.getElementById('itemsByCategoryChart');
+    if (!itemsByCategoryEl) return;
+    new Chart(itemsByCategoryEl.getContext('2d'), {
+        type: 'bar',
         data: {
-            labels: {!! json_encode($itemsByCategory->pluck('name')) !!},
+            labels: @json($itemsByCategory->pluck('name')),
             datasets: [{
-                data: {{ json_encode($itemsByCategory->pluck('items_count')) }},
-                backgroundColor: [
-                    '#5e72e4', '#2dce89', '#fb6340', '#11cdef', '#f5365c',
-                    '#8965e0', '#ffd600', '#8b9dc3', '#ddb892', '#7f5539'
-                ]
+                label: 'Jumlah barang',
+                data: @json($itemsByCategory->pluck('items_count')),
+                backgroundColor: '#5b3a17',
+                borderRadius: 4,
+                maxBarThickness: 18
             }]
         },
         options: {
+            indexAxis: 'y',
             responsive: true,
             maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'right'
-                }
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { beginAtZero: true, ticks: { precision: 0, color: '#6b625a' }, grid: { color: '#efe8df' } },
+                y: { ticks: { color: '#3b2f26', font: { family: 'Nunito', weight: '600' } }, grid: { display: false } }
             }
         }
     });

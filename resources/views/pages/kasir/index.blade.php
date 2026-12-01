@@ -39,9 +39,9 @@
                             <span class="badge bg-gradient-warning d-none" id="pendingBadge">
                                 <i class="fas fa-clock me-1"></i><span id="pendingText">0 transaksi menunggu sinkron</span>
                             </span>
-                            <span class="badge bg-gradient-danger d-none" id="failedBadge" role="button" onclick="showFailedSales()">
-                                <i class="fas fa-exclamation-triangle me-1"></i><span id="failedText">0 gagal sinkron</span>
-                            </span>
+                            <button type="button" class="badge border-0 bg-gradient-danger d-none" id="failedBadge" onclick="showFailedSales()">
+                                <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i><span id="failedText">0 gagal sinkron</span>
+                            </button>
                             @if($openShift)
                                 <a href="{{ route('shifts.show', $openShift) }}" class="badge bg-gradient-info text-white" title="Lihat / tutup shift">
                                     <i class="fas fa-user-clock me-1"></i>Shift sejak {{ $openShift->opened_at->format('H:i') }}
@@ -147,7 +147,7 @@
                             <div class="form-group mb-3">
                                 <label class="form-control-label d-flex justify-content-between">
                                     <span>Jumlah Bayar</span>
-                                    <a href="#" onclick="setExactAmount()" class="text-sm">Uang Pas</a>
+                                    <button type="button" onclick="setExactAmount()" class="btn btn-link btn-sm p-0 m-0 text-sm">Uang Pas</button>
                                 </label>
                                 <input type="number" 
                                        class="form-control form-control-lg" 
@@ -515,7 +515,7 @@ function showAlert(message, type = 'success') {
 // Put an item from the local catalog in the cart (after a scan or picking it by name)
 function addCatalogItem(item, code) {
     if (item.price <= 0) {
-        showAlert(`Harga jual ${item.name} belum diatur. Atur harga di menu Items.`, 'error');
+        showAlert(`Harga jual ${item.name} belum diatur. Atur harga di menu Barang.`, 'error');
         return;
     }
     if (item.stock <= 0) {

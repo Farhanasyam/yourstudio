@@ -54,9 +54,9 @@ class DashboardTest extends TestCase
             $links = $this->hrefs($html);
             $has = fn ($needle) => (bool) array_filter($links, fn ($l) => str_contains($l, $needle));
             $this->check("[$role] dashboard 200", $r->getStatusCode() === 200, (string) $r->getStatusCode());
-            $this->check("[$role] card counts: 3 low stock, 1 habis", (bool) preg_match('/>3<\/span> low stock/', $html) && (bool) preg_match('/>1<\/span> habis/', $html));
-            $this->check("[$role] active suppliers = $activeSuppliers", (bool) preg_match('/Active Suppliers<\/p>\s*(<\/a>)?\s*<h5 class="font-weight-bolder">' . $activeSuppliers . '</', $html));
-            $this->check("[$role] deliveries (30 hari) = $recent", str_contains($html, '>' . $recent . '</span> deliveries (30 hari)'));
+            $this->check("[$role] card counts: 3 low stock, 1 habis", (bool) preg_match('/>3<\/span> menipis/', $html) && (bool) preg_match('/>1<\/span> habis/', $html));
+            $this->check("[$role] active suppliers = $activeSuppliers", (bool) preg_match('/Supplier Aktif<\/p>\s*(<\/a>)?\s*<h5 class="font-weight-bolder">' . $activeSuppliers . '</', $html));
+            $this->check("[$role] deliveries (30 hari) = $recent", str_contains($html, '>' . $recent . '</span> pengiriman (30 hari)'));
             $this->check("[$role] low stock list shows habis first", strpos($html, 'ZZ Habis') !== false && strpos($html, 'ZZ Habis') < strpos($html, 'ZZ Tipis') && str_contains($html, '>Habis</span>'));
             $this->check("[$role] Today's Sales card -> sales (today)", $has("/sales?end_date=$today&start_date=$today") || $has("/sales?start_date=$today&end_date=$today"));
             $admin = $role !== 'kasir';

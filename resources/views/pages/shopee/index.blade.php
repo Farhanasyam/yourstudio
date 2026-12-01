@@ -193,7 +193,7 @@ SHOPEE_PARTNER_KEY=...</pre>
                 <h6 class="mb-0">
                     Barang Terlaris di Shopee
                     @if($categoryName)
-                        — {{ $categoryName }}
+                        · {{ $categoryName }}
                         <a href="{{ route('shopee.index', ['start_date' => $start->toDateString(), 'end_date' => $end->toDateString()]) }}" class="text-xs text-secondary ms-1">(semua jenis)</a>
                     @endif
                 </h6>
@@ -272,7 +272,7 @@ SHOPEE_PARTNER_KEY=...</pre>
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <div>
                             <h6 class="mb-0 text-warning"><i class="fas fa-exclamation-triangle"></i> SKU Shopee Belum Cocok dengan Barang</h6>
-                            <p class="text-xs text-secondary mb-0">Stok online barang ini belum dipotong. Samakan SKU (atau barcode) barang di menu Items dengan SKU di Shopee, lalu klik Cocokkan Ulang.</p>
+                            <p class="text-xs text-secondary mb-0">Stok online barang ini belum dipotong. Samakan SKU (atau barcode) barang di menu Barang dengan SKU di Shopee, lalu klik Cocokkan Ulang.</p>
                         </div>
                         <form action="{{ route('shopee.rematch') }}" method="POST">
                             @csrf

@@ -304,7 +304,7 @@
             inputAttributes: { maxlength: 255 },
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#d33',
+            confirmButtonColor: '#b83a35',
             confirmButtonText: 'Ya, batalkan',
             cancelButtonText: 'Tidak',
             reverseButtons: true,

@@ -21,6 +21,18 @@ class RegisterController extends Controller
             'password' => 'required|min:8|max:255',
             'role' => 'required|in:admin,kasir',
             'terms' => 'required'
+        ], [
+            'name.required' => 'Nama wajib diisi.',
+            'name.min' => 'Nama minimal 2 karakter.',
+            'name.max' => 'Nama maksimal 255 karakter.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email ini sudah terdaftar. Silakan masuk, atau hubungi Super Admin.',
+            'password.required' => 'Password wajib diisi.',
+            'password.min' => 'Password minimal 8 karakter.',
+            'role.required' => 'Pilih peran Anda.',
+            'role.in' => 'Peran tidak valid.',
+            'terms.required' => 'Centang kotak ini untuk melanjutkan.',
         ]);
         
         // Hash password

@@ -1,92 +1,72 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="container position-sticky z-index-sticky top-0">
-        <div class="row">
-            <div class="col-12">
-                @include('layouts.navbars.guest.navbar')
-            </div>
-        </div>
-    </div>
-    <main class="main-content  mt-0">
-        <section>
-            <div class="page-header min-vh-100">
-                <div class="container">
-                    <div class="row">
-                        <div class="col-xl-4 col-lg-5 col-md-7 d-flex flex-column mx-lg-0 mx-auto">
-                            <div class="card card-plain">
-                                <div class="card-header pb-0 text-start">
-                                    <h4 class="font-weight-bolder">Sign In</h4>
-                                    <p class="mb-0">Enter your email and password to sign in</p>
-                                </div>
-                                <div class="card-body">
-                                    <form role="form" method="POST" action="{{ route('login.perform') }}">
-                                        @csrf
-                                        <div class="mb-3">
-                                            <input type="email" name="email" class="form-control form-control-lg" placeholder="Email" value="{{ old('email') }}" aria-label="Email">
-                                            @error('email') <p class="text-danger text-xs pt-1">{{ $message }}</p>@enderror
-                                        </div>
-                                        <div class="mb-3 position-relative">
-                                            <div class="position-relative">
-                                                <input type="password" name="password" class="form-control form-control-lg pe-5" placeholder="Password" aria-label="Password" id="password">
-                                                <span class="position-absolute top-50 end-0 translate-middle-y pe-3" style="cursor: pointer; z-index: 5;" onclick="togglePasswordVisibility()" title="Tampilkan password">
-                                                    <i class="fas fa-eye" id="togglePassword"></i>
-                                                </span>
-                                            </div>
-                                            @error('password') <p class="text-danger text-xs pt-1">{{ $message }}</p>@enderror
-                                        </div>
-                                        <div class="form-check form-switch">
-                                            <input class="form-check-input" name="remember" type="checkbox" id="rememberMe">
-                                            <label class="form-check-label" for="rememberMe">Remember me</label>
-                                        </div>
-                                        <div class="text-center">
-                                            <button type="submit" class="btn btn-lg btn-primary btn-lg w-100 mt-4 mb-0">Sign in</button>
-                                        </div>
-                                    </form>
-                                </div>
-                                <div class="card-footer text-center pt-0 px-lg-2 px-1">
-                                    <p class="mb-1 text-sm mx-auto">
-                                        Lupa password? Hubungi Super Admin untuk mengatur ulang password Anda.
-                                    </p>
-                                </div>
-                                <div class="card-footer text-center pt-0 px-lg-2 px-1">
-                                    <p class="mb-4 text-sm mx-auto">
-                                        Don't have an account?
-                                        <a href="{{ route('register') }}" class="text-primary text-gradient font-weight-bold">Sign up</a>
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                        <div
-                            class="col-6 d-lg-flex d-none h-100 my-auto pe-0 position-absolute top-0 end-0 text-center justify-content-center flex-column">
-                            <div class="position-relative bg-gradient-primary h-100 m-3 px-7 border-radius-lg d-flex flex-column justify-content-center overflow-hidden"
-                                style="background-image: url('https://raw.githubusercontent.com/creativetimofficial/public-assets/master/argon-dashboard-pro/assets/img/signin-ill.jpg');
-              background-size: cover;">
-                                <span class="mask bg-gradient-primary opacity-6"></span>
-                                <h4 class="mt-5 text-white font-weight-bolder position-relative">"Attention is the new
-                                    currency"</h4>
-                                <p class="text-white position-relative">The more effortless the writing looks, the more
-                                    effort the writer actually put into the process.</p>
-                            </div>
-                        </div>
+    <div class="auth-page">
+        <aside class="auth-brand" aria-hidden="true">
+            <img src="/img/yourstudio.png" alt="" width="340" height="340">
+            <p>Kasir, stok, dan laporan toko dalam satu tempat.</p>
+        </aside>
+
+        <main class="auth-main">
+            <div class="auth-form">
+                <img src="/img/yourstudio.png" alt="YourStudio" class="auth-logo-sm" width="88" height="88">
+                <h1>Masuk</h1>
+                <p class="auth-lead">Pakai email dan password akun YourStudio Anda.</p>
+
+                @if (session('success'))
+                    <div class="alert alert-success text-sm" role="status">{{ session('success') }}</div>
+                @endif
+                @if (session('error'))
+                    <div class="alert alert-danger text-sm" role="alert">{{ session('error') }}</div>
+                @endif
+
+                <form method="POST" action="{{ route('login.perform') }}" novalidate>
+                    @csrf
+                    <div class="mb-3">
+                        <label class="form-label" for="email">Email</label>
+                        <input type="email" name="email" id="email" class="form-control @error('email') is-invalid @enderror"
+                               value="{{ old('email') }}" autocomplete="username" required autofocus
+                               @error('email') aria-describedby="email-error" @enderror>
+                        @error('email') <p class="invalid-msg" id="email-error">{{ $message }}</p> @enderror
                     </div>
-                </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="password">Password</label>
+                        <div class="password-field">
+                            <input type="password" name="password" id="password" class="form-control @error('password') is-invalid @enderror"
+                                   autocomplete="current-password" required
+                                   @error('password') aria-describedby="password-error" @enderror>
+                            <button type="button" class="password-toggle" id="togglePassword" aria-label="Tampilkan password" aria-pressed="false">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        @error('password') <p class="invalid-msg" id="password-error">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="form-check">
+                        <input class="form-check-input" name="remember" type="checkbox" id="rememberMe">
+                        <label class="form-check-label" for="rememberMe">Ingat saya di perangkat ini</label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-submit">Masuk</button>
+                </form>
+
+                <p class="auth-note">Lupa password? Hubungi Super Admin untuk mengatur ulang.</p>
+                <p class="auth-switch">Belum punya akun? <a href="{{ route('register') }}">Daftar di sini</a></p>
             </div>
-        </section>
-    </main>
+        </main>
+    </div>
 @endsection
 
 @push('scripts')
     <script>
-        function togglePasswordVisibility() {
+        document.getElementById('togglePassword').addEventListener('click', function () {
             const input = document.getElementById('password');
-            const icon = document.getElementById('togglePassword');
             const show = input.type === 'password';
-
             input.type = show ? 'text' : 'password';
-            icon.classList.toggle('fa-eye', !show);
-            icon.classList.toggle('fa-eye-slash', show);
-            icon.parentElement.title = show ? 'Sembunyikan password' : 'Tampilkan password';
-        }
+            this.setAttribute('aria-pressed', show ? 'true' : 'false');
+            this.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+            this.querySelector('i').className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+        });
     </script>
 @endpush

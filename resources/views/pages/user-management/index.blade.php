@@ -1,14 +1,14 @@
 @extends('layouts.app', ['class' => 'g-sidenav-show bg-gray-100'])
 
 @section('content')
-    @include('layouts.navbars.auth.topnav', ['title' => 'User Management'])
+    @include('layouts.navbars.auth.topnav', ['title' => 'Manajemen User'])
     <div class="container-fluid py-4">
         <div class="row">
             <div class="col-12">
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>User Management</h6>
+                            <h6>Manajemen User</h6>
                             <a href="{{ route('user-management.create') }}" class="btn btn-primary btn-sm">
                                 <i class="fas fa-plus"></i> Tambah User
                             </a>

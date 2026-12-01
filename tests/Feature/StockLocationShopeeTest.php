@@ -216,7 +216,7 @@ class StockLocationShopeeTest extends TestCase
 
         $r = $this->get(route('shopee.index', $day + ['category_id' => $cat]));
         $this->check('category filter narrows the list', $r->viewData('summary')['quantity'] === 4 && $r->viewData('bestSellers')->count() === 2
-            && str_contains($r->getContent(), 'Barang Terlaris di Shopee') && str_contains($r->getContent(), '— Clay Tes'));
+            && str_contains($r->getContent(), 'Barang Terlaris di Shopee') && str_contains($r->getContent(), '· Clay Tes'));
 
         $r = $this->get(route('shopee.index', ['category_id' => 'none', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31']));
         $this->check('"belum dicocokkan" filter', $r->status() === 200 && $r->viewData('bestSellers')->every(fn ($row) => $row->item_id === null), $this->describe($r));

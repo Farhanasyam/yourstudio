@@ -17,8 +17,8 @@
             html: 'Apakah Anda yakin?',
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#6c757d',
+            confirmButtonColor: '#5b3a17',
+            cancelButtonColor: '#6b625a',
             confirmButtonText: 'Ya, Lanjutkan',
             cancelButtonText: 'Batal',
             reverseButtons: true
@@ -45,7 +45,7 @@
             title: title,
             text: message,
             icon: type,
-            confirmButtonColor: '#3085d6'
+            confirmButtonColor: '#5b3a17'
         });
     };
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
     <meta charset="utf-8" />
@@ -13,8 +13,10 @@
     @auth
     <meta name="user-id" content="{{ auth()->id() }}">
     @endauth
-    <!--     Fonts and icons     -->
-    <link href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700" rel="stylesheet" />
+    <!-- Nunito: rounded terminals echo the hand-lettered logo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
     <!-- Nucleo Icons -->
     <link href="/assets/css/nucleo-icons.css" rel="stylesheet" />
     <link href="/assets/css/nucleo-svg.css" rel="stylesheet" />
@@ -23,6 +25,7 @@
     <!-- CSS Files -->
     <link id="pagestyle" href="/assets/css/argon-dashboard.css" rel="stylesheet" />
     <link href="/assets/css/responsive-tables.css" rel="stylesheet" />
+    <link href="/assets/css/yourstudio.css" rel="stylesheet" />
     <style>
         /* Sidebar: always use native scrolling so every menu stays reachable on small/touch screens.
            PerfectScrollbar (enabled on Windows) forces overflow:hidden via .ps, which cuts off the menu. */
@@ -56,6 +59,10 @@
 </head>
 
 <body class="{{ $class ?? '' }}">
+    @php
+        // Sidebar + top bar are drawn only for signed-in pages (not login/register)
+        $appShell = auth()->check() && !in_array(optional(request()->route())->getName(), ['login', 'register']);
+    @endphp
 
     @guest
         @yield('content')
@@ -65,13 +72,7 @@
         @if (in_array(request()->route()->getName(), ['login', 'register']))
             @yield('content')
         @else
-            @if (!in_array(request()->route()->getName(), ['profile']))
-                <div class="min-height-300 bg-primary position-absolute w-100"></div>
-            @elseif (in_array(request()->route()->getName(), ['profile']))
-                <div class="position-absolute w-100 min-height-300 top-0" style="background-image: url('https://raw.githubusercontent.com/creativetimofficial/public-assets/master/argon-dashboard-pro/assets/img/profile-layout-header.jpg'); background-position-y: 50%;">
-                    <span class="mask bg-primary opacity-6"></span>
-                </div>
-            @endif
+            <div class="min-height-300 bg-primary position-absolute w-100" aria-hidden="true"></div>
             @include('layouts.navbars.auth.sidenav')
                 <main class="main-content border-radius-lg">
                     @yield('content')
@@ -96,9 +97,8 @@
             Scrollbar.init(document.querySelector('#sidenav-scrollbar'), options);
         }
     </script>
-    <!-- Github buttons -->
-    <script async defer src="https://buttons.github.io/buttons.js"></script>
-    <!-- Control Center for Soft Dashboard: parallax effects, scripts for the example pages etc -->
+    @if ($appShell)
+    {{-- Sidebar/topbar behaviour. Skipped on login/register: its resize handler assumes the sidebar exists. --}}
     <script src="/assets/js/argon-dashboard.js"></script>
     <script>
         // argon-dashboard.js closes the mobile sidebar on any click whose target isn't one of the
@@ -108,7 +108,30 @@
             var el = document.getElementById(id);
             if (el) el.addEventListener('click', function (e) { e.stopPropagation(); });
         });
+
+        // Mobile menu: keep aria-expanded in sync, close with Escape and hand focus back to the toggle
+        (function () {
+            var toggle = document.getElementById('iconNavbarSidenav');
+            if (!toggle) return;
+            var body = document.body;
+            new MutationObserver(function () {
+                var open = body.classList.contains('g-sidenav-pinned');
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                toggle.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
+                if (open) {
+                    var first = document.querySelector('#sidenav-main .nav-link');
+                    if (first && window.innerWidth < 1200) first.focus();
+                }
+            }).observe(body, { attributes: true, attributeFilter: ['class'] });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && body.classList.contains('g-sidenav-pinned') && window.innerWidth < 1200) {
+                    body.classList.remove('g-sidenav-pinned');
+                    toggle.focus();
+                }
+            });
+        })();
     </script>
+    @endif
 
     <!-- Prevent Back Button After Login -->
     @auth

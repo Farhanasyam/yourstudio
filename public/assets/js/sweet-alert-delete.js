@@ -5,8 +5,8 @@ function deleteConfirmation(formId) {
         text: "Apakah anda yakin ingin menghapus data ini?",
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#6c757d',
+        confirmButtonColor: '#b83a35',
+        cancelButtonColor: '#6b625a',
         confirmButtonText: 'Ya, Hapus!',
         cancelButtonText: 'Batal',
         reverseButtons: true

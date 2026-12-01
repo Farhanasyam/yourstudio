@@ -241,7 +241,7 @@
             showCancelButton: true,
             confirmButtonText: 'Ya, Logout',
             cancelButtonText: 'Batal',
-            confirmButtonColor: '#f5365c',
+            confirmButtonColor: '#b83a35',
             reverseButtons: true
         }).then(function (result) {
             if (result.isConfirmed) form.submit(); // form.submit() does not fire this listener again
