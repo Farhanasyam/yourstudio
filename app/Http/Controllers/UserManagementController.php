@@ -177,10 +177,12 @@ class UserManagementController extends Controller
                             ->with('error', 'Anda tidak dapat menghapus akun sendiri.');
         }
 
-        // Foreign keys cascade: deleting a user would also delete their transactions and stock history.
-        if ($user->transactions()->exists() || $user->stockIns()->exists() || $user->stockAdjustments()->exists()) {
+        // Foreign keys cascade: deleting a user would also delete their transactions, stock history and the
+        // barcodes they made (labels already on the goods). Shifts refuse the delete in the database.
+        if ($user->transactions()->exists() || $user->stockIns()->exists() || $user->stockAdjustments()->exists()
+            || $user->createdBarcodes()->exists() || $user->cashShifts()->exists()) {
             return redirect()->route('user-management.index')
-                            ->with('error', 'User tidak dapat dihapus karena memiliki riwayat transaksi/stok. Nonaktifkan user sebagai gantinya.');
+                            ->with('error', 'User tidak dapat dihapus karena memiliki riwayat transaksi, stok, barcode, atau shift. Nonaktifkan user sebagai gantinya.');
         }
 
         $user->delete();

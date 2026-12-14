@@ -77,6 +77,19 @@
                                     <td class="ps-0">Penjualan tunai</td>
                                     <td class="text-end">+ {{ $rp($cashSales) }}</td>
                                 </tr>
+                                @foreach($movements as $movement)
+                                    <tr>
+                                        <td class="ps-0">
+                                            {{ \App\Models\CashShiftMovement::TYPES[$movement->type] }} transaksi shift lain
+                                            @if($movement->transaction_id)
+                                                <a href="{{ route('transaction-history.show', $movement->transaction_id) }}" class="text-xs d-block">{{ $movement->transaction_code }}</a>
+                                            @else
+                                                <span class="text-xs d-block">{{ $movement->transaction_code }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-end">{{ $movement->amount < 0 ? '-' : '+' }} {{ $rp(abs($movement->amount)) }}</td>
+                                    </tr>
+                                @endforeach
                                 <tr class="font-weight-bold">
                                     <td class="ps-0">Uang tunai seharusnya di laci</td>
                                     <td class="text-end">{{ $rp($expected) }}</td>

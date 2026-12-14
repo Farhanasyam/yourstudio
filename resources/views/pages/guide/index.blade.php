@@ -71,7 +71,10 @@
                     'Saat selesai, hitung lagi uang tunai di laci lalu klik <b>Tutup Shift</b> dan isi jumlahnya.',
                     'Sistem membandingkan uang di laci dengan <b>modal awal + penjualan tunai</b>, lalu menampilkan selisihnya (lebih/kurang).',
                 ],
-                'tips' => ['Riwayat shift bisa dibuka untuk melihat rincian transaksi dan selisih kas setiap shift.'],
+                'tips' => [
+                    'Riwayat shift bisa dibuka untuk melihat rincian transaksi dan selisih kas setiap shift.',
+                    'Refund atau pelunasan tunai untuk transaksi dari shift yang sudah ditutup dihitung di shift yang <b>sedang terbuka</b>, karena uangnya keluar atau masuk laci saat itu.',
+                ],
             ],
             [
                 'id' => 'riwayat', 'icon' => 'ni ni-bullet-list-67', 'title' => 'Riwayat Transaksi', 'roles' => $all, 'route' => 'transaction-history.index',
@@ -85,6 +88,7 @@
                 'tips' => [
                     'Kasir hanya melihat transaksinya sendiri.',
                     'Menghapus transaksi hanya bisa dilakukan Super Admin dan <b>tidak dapat dibatalkan</b>. Untuk koreksi, lebih aman gunakan <b>Batalkan</b>.',
+                    '<b>Hapus Semua</b> (Super Admin) hanya untuk membersihkan data percobaan sebelum toko mulai berjualan. Semua shift harus ditutup dulu, lalu ketik HAPUS SEMUA dan masukkan password.',
                 ],
             ],
             [

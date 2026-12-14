@@ -342,7 +342,8 @@
     <script>
         // Auto print after a sale follows System Settings > Cetak Struk Otomatis.
         // A reprint ("Cetak Ulang", ?copy=1) was explicitly requested, so it always opens the print dialog.
-        const AUTO_PRINT = @json($autoPrint || (isset($isCopy) && $isCopy));
+        // ?embed=1: loaded in the kasir page's hidden frame, which prints it itself
+        const AUTO_PRINT = @json(($autoPrint || (isset($isCopy) && $isCopy)) && !request()->boolean('embed'));
         window.onload = function() {
             if (!AUTO_PRINT) return;
             setTimeout(() => {
@@ -355,18 +356,10 @@
             window.print();
         }
 
-        // Finish: the sale is already saved, this only confirms and goes to the history
+        // Finish: back to the history this receipt was opened from. (After a sale the kasir page prints
+        // the receipt in a hidden frame and stays open, so it never navigates here.)
         function finishTransaction() {
-            const go = () => { window.location.href = '/transaction-history'; };
-            if (!window.Swal) return go();
-            Swal.fire({
-                title: 'Transaksi selesai',
-                text: 'Transaksi sudah tersimpan di Riwayat Transaksi.',
-                icon: 'success',
-                confirmButtonText: 'Buka Riwayat',
-                confirmButtonColor: '#5b3a17',
-                allowOutsideClick: false
-            }).then(go);
+            window.location.href = '/transaction-history';
         }
     </script>
 </body>

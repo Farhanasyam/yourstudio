@@ -84,7 +84,10 @@ class CashShiftController extends Controller
         $summary = $shift->summary();
         $transactions = $shift->transactions()->orderByDesc('transaction_date')->paginate(25);
 
-        return view('pages.shifts.show', compact('shift', 'summary', 'transactions'));
+        // Cash for sales of earlier shifts (a non-cash settlement moved none)
+        $movements = $shift->movements()->where('amount', '!=', 0)->orderByDesc('id')->get();
+
+        return view('pages.shifts.show', compact('shift', 'summary', 'transactions', 'movements'));
     }
 
     public function close(Request $request, CashShift $shift)

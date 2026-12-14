@@ -150,7 +150,7 @@ class StockAdjustmentController extends Controller
             } else {
                 $item->stock_quantity += $stockAdjustment->quantity;
             }
-            if ($item->stock_quantity < 0 && $item->id != $request->item_id) {
+            if ($item->stock_quantity < 0 && $item->stock_quantity < $item->getOriginal('stock_quantity') && $item->id != $request->item_id) {
                 DB::rollBack();
                 return redirect()->back()->withInput()
                     ->with('error', "Tidak bisa dipindah: stok {$item->name} akan menjadi {$item->stock_quantity} (barang sudah terjual).");
@@ -166,7 +166,8 @@ class StockAdjustmentController extends Controller
             } else {
                 $stockAfter = $stockBefore - $request->quantity;
 
-                if ($stockAfter < 0) {
+                // Stock that was already minus may still be raised by making the decrease smaller
+                if ($stockAfter < 0 && $stockAfter < $newItem->getOriginal('stock_quantity')) {
                     DB::rollBack();
                     return redirect()->back()->with('error', 'Insufficient stock. Current stock: ' . $stockBefore)->withInput();
                 }
@@ -213,7 +214,7 @@ class StockAdjustmentController extends Controller
                 $item->stock_quantity += $stockAdjustment->quantity;
             }
             // Taking back an increase whose goods were already sold would leave negative stock
-            if ($item->stock_quantity < 0) {
+            if ($item->stock_quantity < 0 && $stockAdjustment->type === 'increase') {
                 DB::rollBack();
                 return redirect()->route('stock-adjustments.index')
                     ->with('error', "Penyesuaian tidak dapat dihapus: stok {$item->name} akan menjadi {$item->stock_quantity} (barang sudah terjual).");

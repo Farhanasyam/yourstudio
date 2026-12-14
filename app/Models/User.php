@@ -127,6 +127,11 @@ class User extends Authenticatable
 
 
 
+    public function cashShifts()
+    {
+        return $this->hasMany(CashShift::class);
+    }
+
     public function createdBarcodes()
     {
         return $this->hasMany(Barcode::class, 'created_by');

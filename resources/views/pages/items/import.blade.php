@@ -37,6 +37,9 @@
                                     <p class="mb-2">
                                         <strong>Format Harga:</strong> Sistem mendukung format Indonesia (15.000, 1.500.000) dan format internasional (15000, 1500000). Gunakan titik (.) sebagai pemisah ribuan.
                                     </p>
+                                    <p class="mb-2">
+                                        <strong>Import ulang:</strong> Barang dengan SKU dan nama yang sama tidak dibuat dua kali, hanya harga jualnya yang mengikuti file. Stok dan harga beli tidak berubah.
+                                    </p>
                                     <p class="mb-0">
                                         <strong>Supported formats:</strong> .xlsx, .csv (Maximum file size: 10MB). File .xls: Save As .xlsx dulu di Excel<br>
                                         <strong>Note:</strong> First row should contain headers and will be skipped during import.<br>

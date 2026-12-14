@@ -149,7 +149,7 @@
                                                name="stock_quantity" 
                                                value="{{ old('stock_quantity', $item->stock_quantity) }}" 
                                                placeholder="0"
-                                               min="0"
+                                               min="{{ min(0, $item->stock_quantity) }}"
                                                required>
                                         {{-- Stock when this form was opened: saving applies only the change typed here, so sales made meanwhile are kept --}}
                                         <input type="hidden" name="original_stock_quantity" value="{{ old('original_stock_quantity', $item->stock_quantity) }}">

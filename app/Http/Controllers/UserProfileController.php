@@ -21,9 +21,10 @@ class UserProfileController extends Controller
         $attributes = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'current_password' => ['nullable', 'required_with:new_password'],
+            // Checked before anything is saved, so a wrong password changes nothing
+            'current_password' => $request->filled('new_password') ? ['required', 'current_password'] : ['nullable'],
             'new_password' => ['nullable', 'string', 'min:8', 'confirmed'],
-        ]);
+        ], ['current_password.current_password' => 'Current password is incorrect']);
 
 
 
@@ -35,10 +36,6 @@ class UserProfileController extends Controller
 
         // Update password if provided
         if ($request->filled('new_password')) {
-            if (!Hash::check($request->current_password, $user->password)) {
-                return back()->withErrors(['current_password' => 'Current password is incorrect']);
-            }
-            
             $user->update([
                 'password' => Hash::make($attributes['new_password'])
             ]);

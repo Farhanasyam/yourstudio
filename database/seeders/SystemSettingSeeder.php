@@ -90,6 +90,15 @@ class SystemSettingSeeder extends Seeder
                 'description' => 'Kasir harus membuka shift (mengisi modal awal) sebelum bisa menyimpan transaksi. Transaksi offline tetap diterima.',
                 'is_public' => false
             ],
+            [
+                'key' => 'allow_sell_without_stock',
+                'value' => '0',
+                'type' => 'boolean',
+                'group' => 'kasir',
+                'label' => 'Boleh Jual Melebihi Stok',
+                'description' => 'Kasir tetap bisa menjual barang yang stok tercatatnya habis atau kurang (barang ada di rak tapi data stok belum diperbarui). Transaksinya ditandai "Perlu dicek" agar admin membetulkan stok.',
+                'is_public' => false
+            ],
 
             // Inventory Settings
             [

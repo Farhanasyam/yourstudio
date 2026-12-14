@@ -41,7 +41,7 @@ class ReportController extends Controller
             'total_reports' => Report::count(),
             'reports_today' => Report::whereDate('generated_at', today())->count(),
             'reports_this_week' => Report::whereBetween('generated_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
-            'reports_this_month' => Report::whereMonth('generated_at', now()->month)->count(),
+            'reports_this_month' => Report::whereYear('generated_at', now()->year)->whereMonth('generated_at', now()->month)->count(),
         ];
 
         return view('pages.reports.index', compact('recentReports', 'reportTypes', 'stats'));
@@ -511,14 +511,8 @@ class ReportController extends Controller
                 $query->with('category');
             }])
             ->whereHas('transaction', function($query) use ($startDate, $endDate) {
-                $query->where(function($q) use ($startDate, $endDate) {
-                    $q->whereDate('transaction_date', '>=', $startDate->toDateString())
-                      ->whereDate('transaction_date', '<=', $endDate->toDateString())
-                      ->orWhere(function($subQ) use ($startDate, $endDate) {
-                          $subQ->whereDate('created_at', '>=', $startDate->toDateString())
-                               ->whereDate('created_at', '<=', $endDate->toDateString());
-                      });
-                })
+                // The sale time only: created_at is when an offline sale was synced
+                $query->whereBetween('transaction_date', [$startDate->copy()->startOfDay(), $endDate->copy()->endOfDay()])
                 ->where(function($q) {
                     $q->where('status', 'completed')
                       ->orWhereNull('status')
@@ -578,14 +572,8 @@ class ReportController extends Controller
                 DB::raw('SUM(COALESCE(subtotal, total_amount)) as subtotal'),
             )
             ->with('cashier')
-            ->where(function($query) use ($startDate, $endDate) {
-                $query->whereDate('transaction_date', '>=', $startDate->toDateString())
-                      ->whereDate('transaction_date', '<=', $endDate->toDateString())
-                      ->orWhere(function($q) use ($startDate, $endDate) {
-                          $q->whereDate('created_at', '>=', $startDate->toDateString())
-                            ->whereDate('created_at', '<=', $endDate->toDateString());
-                      });
-            })
+            // The sale time only: created_at is when an offline sale was synced
+            ->whereBetween('transaction_date', [$startDate->copy()->startOfDay(), $endDate->copy()->endOfDay()])
             ->where(function($query) {
                 $query->where('status', 'completed')
                       ->orWhereNull('status')
@@ -646,14 +634,8 @@ class ReportController extends Controller
             ->join('items', 'transaction_items.item_id', '=', 'items.id')
             ->leftJoin('categories', 'items.category_id', '=', 'categories.id')
             ->whereHas('transaction', function($query) use ($startDate, $endDate) {
-                $query->where(function($q) use ($startDate, $endDate) {
-                    $q->whereDate('transaction_date', '>=', $startDate->toDateString())
-                      ->whereDate('transaction_date', '<=', $endDate->toDateString())
-                      ->orWhere(function($subQ) use ($startDate, $endDate) {
-                          $subQ->whereDate('created_at', '>=', $startDate->toDateString())
-                               ->whereDate('created_at', '<=', $endDate->toDateString());
-                      });
-                })
+                // The sale time only: created_at is when an offline sale was synced
+                $query->whereBetween('transaction_date', [$startDate->copy()->startOfDay(), $endDate->copy()->endOfDay()])
                 ->where(function($q) {
                     $q->where('status', 'completed')
                       ->orWhereNull('status')

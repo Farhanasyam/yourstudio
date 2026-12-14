@@ -172,7 +172,7 @@ class ItemController extends Controller
             // Only the owner sees (and so can change) the harga beli here; admins change it via Barang Masuk
             'purchase_price' => Auth::user()->canViewCost() ? 'required|numeric|min:0' : 'nullable',
             'selling_price' => 'required|numeric|min:0',
-            'stock_quantity' => 'required|integer|min:0',
+            'stock_quantity' => 'required|integer', // may be minus already (oversold); checked below
             'original_stock_quantity' => 'nullable|integer',
             'minimum_stock' => 'required|integer|min:0',
             'unit' => 'required|string|max:50',
@@ -200,8 +200,9 @@ class ItemController extends Controller
             $locked = Item::lockForUpdate()->findOrFail($item->id);
             $locked->fill($data);
             $newStock = $shown === null ? $typed : $locked->stock_quantity + ($typed - $shown);
-            if ($newStock < 0) {
-                return "Stok tidak bisa menjadi {$newStock}: stok sekarang {$locked->stock_quantity} (ada penjualan sejak form dibuka).";
+            // Stock that is already minus may stay as it is or go up, only not further down
+            if ($newStock < 0 && $newStock < $locked->stock_quantity) {
+                return "Stok tidak bisa menjadi {$newStock}: stok sekarang {$locked->stock_quantity}.";
             }
             $locked->stock_quantity = $newStock;
             $locked->stockMovementAs('item_edit', null, 'Stok diubah lewat form Edit Barang')->save();
@@ -322,8 +323,18 @@ class ItemController extends Controller
             // Clean up uploaded file
             Storage::disk('public')->delete($filePath);
 
+            $done = $result['success'] + $result['updated'] + $result['unchanged'];
+            if ($done + $result['errors'] === 0) {
+                return redirect()->back()->with('error', 'Tidak ada barang yang diimpor: kolom Kategori atau Nama Produk kosong di semua baris. Periksa urutan kolomnya.');
+            }
+
+            $message = "Import selesai: {$result['success']} barang baru, {$result['updated']} harga diperbarui, {$result['unchanged']} sudah ada dan tidak berubah.";
+            if ($result['skipped'] > 0) {
+                $message .= " {$result['skipped']} baris dilewati karena kategori atau nama kosong.";
+            }
+
             if ($result['errors'] > 0) {
-                $message = "Import completed with {$result['success']} items imported and {$result['errors']} errors.";
+                $message .= " {$result['errors']} baris gagal.";
                 if (!empty($result['error_details'])) {
                     $errorDetails = implode("\n", array_slice($result['error_details'], 0, 5)); // Show first 5 errors
                     if (count($result['error_details']) > 5) {
@@ -334,7 +345,7 @@ class ItemController extends Controller
                 return redirect()->route('items.index')->with('warning', $message);
             }
 
-            return redirect()->route('items.index')->with('success', "Successfully imported {$result['success']} items.");
+            return redirect()->route('items.index')->with($result['skipped'] > 0 ? 'warning' : 'success', $message);
 
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Error importing file: ' . $e->getMessage());
@@ -351,10 +362,15 @@ class ItemController extends Controller
             // Set locale for proper CSV parsing
             setlocale(LC_ALL, 'en_US.UTF-8');
             
-            $header = fgetcsv($handle, 1000, ','); // Skip header row
+            // Excel with Indonesian settings separates columns with ; so take whichever the header uses most
+            $firstLine = (string) fgets($handle);
+            $delimiter = collect([',', ';', "\t"])->sortByDesc(fn ($char) => substr_count($firstLine, $char))->first();
+            rewind($handle);
+
+            fgetcsv($handle, null, $delimiter); // Skip header row
             $rowNumber = 1;
             
-            while (($row = fgetcsv($handle, 1000, ',')) !== FALSE) {
+            while (($row = fgetcsv($handle, null, $delimiter)) !== FALSE) {
                 $rowNumber++;
                 
                 // Skip empty rows
@@ -473,7 +489,12 @@ class ItemController extends Controller
     {
         $successCount = 0;
         $errorCount = 0;
+        $updatedCount = 0;
+        $unchangedCount = 0;
+        $skippedCount = 0;
         $errors = [];
+        // Variants may share one SKU Master in the file; they get -1, -2, ... after it
+        $skuRows = array_count_values(array_map(fn ($row) => mb_strtolower(trim($row[4] ?? '')), $data));
         
         foreach ($data as $rowIndex => $row) {
             DB::beginTransaction();
@@ -488,6 +509,7 @@ class ItemController extends Controller
 
                 // Skip empty rows
                 if (empty($productName) || empty($categoryName)) {
+                    $skippedCount++;
                     DB::rollback();
                     continue;
                 }
@@ -525,6 +547,26 @@ class ItemController extends Controller
                     continue;
                 }
                 
+                // Importing a file again must not create the items twice: only their selling price follows the file
+                $existing = $this->findImported($skuMaster, $fullName, $category->id);
+                if ($existing) {
+                    if ((float) $existing->selling_price === round($price, 2)) {
+                        $unchangedCount++;
+                    } else {
+                        $existing->update(['selling_price' => $price]);
+                        $updatedCount++;
+                    }
+                    DB::commit();
+                    continue;
+                }
+                $sameSku = $skuMaster === '' ? null : Item::where('sku', $skuMaster)->first();
+                if ($sameSku && $skuRows[mb_strtolower($skuMaster)] === 1) {
+                    $errors[] = "Row " . ($rowIndex + 2) . ": SKU {$skuMaster} sudah dipakai barang \"{$sameSku->name}\"";
+                    $errorCount++;
+                    DB::rollback();
+                    continue;
+                }
+
                 // Generate SKU if not provided
                 if (empty($skuMaster)) {
                     $skuMaster = 'SKU-' . strtoupper(substr(uniqid(), -8));
@@ -585,9 +627,26 @@ class ItemController extends Controller
 
         return [
             'success' => $successCount,
+            'updated' => $updatedCount,
+            'unchanged' => $unchangedCount,
+            'skipped' => $skippedCount,
             'errors' => $errorCount,
             'error_details' => $errors
         ];
+    }
+
+    /**
+     * The item an earlier import made from this row: same name, and the same SKU (or SKU-1, SKU-2, ...
+     * given to variants). Rows without a SKU got a random one, so those match on name and category.
+     */
+    private function findImported(string $sku, string $name, int $categoryId): ?Item
+    {
+        $query = Item::where('name', $name)->orderBy('id');
+        if ($sku === '') {
+            return $query->where('category_id', $categoryId)->first();
+        }
+
+        return $query->get()->first(fn ($item) => preg_match('/^' . preg_quote($sku, '/') . '(-\d+)?$/iu', $item->sku));
     }
 
     /**
@@ -611,9 +670,12 @@ class ItemController extends Controller
             $cleanPrice = str_replace('.', '', $cleanPrice);
             $cleanPrice = str_replace(',', '.', $cleanPrice);
         } elseif (substr_count($cleanPrice, '.') === 1 && substr_count($cleanPrice, ',') === 1) {
-            // Format: 1.500,50 (dot as thousands separator, comma as decimal)
-            $cleanPrice = str_replace('.', '', $cleanPrice);
-            $cleanPrice = str_replace(',', '.', $cleanPrice);
+            // The last separator is the decimal one: 1.500,50 (Indonesian) or 1,500.50 (English)
+            if (strpos($cleanPrice, ',') > strpos($cleanPrice, '.')) {
+                $cleanPrice = str_replace(',', '.', str_replace('.', '', $cleanPrice));
+            } else {
+                $cleanPrice = str_replace(',', '', $cleanPrice);
+            }
         } elseif (substr_count($cleanPrice, '.') === 1 && substr_count($cleanPrice, ',') === 0) {
             // Format: 15000.50 or 15.000 (need to check if it's decimal or thousands separator)
             $parts = explode('.', $cleanPrice);
@@ -628,8 +690,10 @@ class ItemController extends Controller
             // English format with comma as thousands separator (1,500,000)
             $cleanPrice = str_replace(',', '', $cleanPrice);
         } elseif (substr_count($cleanPrice, ',') === 1 && substr_count($cleanPrice, '.') === 0) {
-            // Format: 15000,50 (comma as decimal separator)
-            $cleanPrice = str_replace(',', '.', $cleanPrice);
+            // 15,000 (thousands, English Excel) or 15000,50 (decimal)
+            $cleanPrice = preg_match('/,\d{3}$/', $cleanPrice)
+                ? str_replace(',', '', $cleanPrice)
+                : str_replace(',', '.', $cleanPrice);
         }
         
         return (float) $cleanPrice;

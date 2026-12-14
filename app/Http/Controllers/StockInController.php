@@ -222,7 +222,8 @@ class StockInController extends Controller
             foreach (Item::whereIn('id', array_keys($stockChange))->lockForUpdate()->get() as $item) {
                 $item->stock_quantity += $stockChange[$item->id];
                 // Reducing a stock-in below what has already been sold would leave negative stock
-                if ($item->stock_quantity < 0) {
+                // (stock that was already minus may still be raised or left as it is)
+                if ($item->stock_quantity < 0 && $stockChange[$item->id] < 0) {
                     $negative[] = $item->name;
                 }
                 if (isset($lastPrice[$item->id])) {

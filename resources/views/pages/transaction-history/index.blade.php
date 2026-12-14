@@ -120,6 +120,11 @@
                                     <a href="/transaction-history-export?{{ http_build_query(request()->query()) }}" class="btn bg-gradient-primary btn-sm mb-0">
                                         <i class="fas fa-download me-1"></i> Export CSV
                                     </a>
+                                    @if(auth()->user()->isSuperAdmin())
+                                        <button type="button" id="deleteAllTransactions" class="btn btn-outline-danger btn-sm mb-0">
+                                            <i class="fas fa-trash-alt me-1"></i> Hapus Semua
+                                        </button>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -371,113 +376,58 @@
         }
     });
 
-    // Delete all transactions on current page
-    document.addEventListener('DOMContentLoaded', function() {
-        const deleteAllTransactionsBtn = document.getElementById('deleteAllTransactions');
-        
-        if (deleteAllTransactionsBtn) {
-            deleteAllTransactionsBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                const transactionRows = document.querySelectorAll('tbody tr');
-                const totalTransactions = transactionRows.length;
-                
-                if (totalTransactions === 0) {
-                    Swal.fire({ title: 'Info', text: 'Tidak ada transaksi untuk dihapus', icon: 'info', confirmButtonColor: '#5b3a17' });
-                    return;
+    // Delete every transaction (super admin). The server checks the phrase, the password and open shifts too.
+    document.getElementById('deleteAllTransactions')?.addEventListener('click', function() {
+        const phrase = @json(\App\Http\Controllers\TransactionHistoryController::DELETE_ALL_PHRASE);
+        Swal.fire({
+            title: 'Hapus Semua Transaksi?',
+            html: '<div class="text-start text-sm">'
+                + '<p>Semua riwayat penjualan dihapus <strong>permanen</strong>, bukan hanya yang tampil di halaman ini. Laporan penjualan jadi kosong dan barang yang pernah terjual ditambahkan lagi ke stok.</p>'
+                + '<p>Gunakan hanya untuk membersihkan data percobaan.</p>'
+                + '<label for="deleteAllPhrase">Ketik <strong>' + phrase + '</strong></label>'
+                + '<input id="deleteAllPhrase" class="form-control mb-3" autocomplete="off">'
+                + '<label for="deleteAllPassword">Password Anda</label>'
+                + '<input id="deleteAllPassword" type="password" class="form-control" autocomplete="current-password">'
+                + '</div>',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#b83a35',
+            cancelButtonColor: '#6b625a',
+            confirmButtonText: 'Hapus Semua',
+            cancelButtonText: 'Batal',
+            reverseButtons: true,
+            showLoaderOnConfirm: true,
+            allowOutsideClick: () => !Swal.isLoading(),
+            preConfirm: async function() {
+                // false keeps the dialog open
+                const refuse = message => { Swal.showValidationMessage(message); return false; };
+                const confirmation = document.getElementById('deleteAllPhrase').value.trim();
+                const password = document.getElementById('deleteAllPassword').value;
+                if (confirmation !== phrase) return refuse('Ketik ' + phrase + ' dengan huruf besar.');
+                if (!password) return refuse('Masukkan password Anda.');
+                try {
+                    const response = await fetch('/transaction-history/delete-all-in-database', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        },
+                        body: JSON.stringify({ confirmation, password })
+                    });
+                    if (response.status === 429) return refuse('Terlalu banyak percobaan. Tunggu satu menit.');
+                    const data = await response.json();
+                    if (data.success) return data;
+                    return refuse(data.message || 'Gagal menghapus transaksi.');
+                } catch (error) {
+                    return refuse('Tidak ada jawaban dari server. Muat ulang halaman untuk melihat hasilnya.');
                 }
-                
-                // First confirmation - SweetAlert
-                Swal.fire({
-                    title: 'Hapus Semua Transaksi?',
-                    html: '<strong class="text-danger">PERINGATAN:</strong> Anda akan menghapus <strong>' + totalTransactions + ' transaksi</strong> dari halaman ini!<br><br>Ini akan menghapus:<br>• Semua transaksi<br>• Semua item transaksi<br>• Data terkait<br><br><span class="text-danger">Tindakan ini tidak dapat dibatalkan!</span>',
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#b83a35',
-                    cancelButtonColor: '#6b625a',
-                    confirmButtonText: 'Lanjutkan',
-                    cancelButtonText: 'Batal',
-                    reverseButtons: true
-                }).then(function(firstResult) {
-                    if (!firstResult.isConfirmed) return;
-                    var transactionCodes = [];
-                    transactionRows.forEach(function(row) {
-                        var codeElement = row.querySelector('h6.mb-0.text-sm');
-                        if (codeElement) transactionCodes.push(codeElement.textContent.trim());
-                    });
-                    var codeList = transactionCodes.slice(0, 5).join('<br>');
-                    var remainingCount = transactionCodes.length > 5 ? transactionCodes.length - 5 : 0;
-                    var detailHtml = 'Transaksi yang akan dihapus:<br><br>' + codeList + (remainingCount > 0 ? '<br>... dan ' + remainingCount + ' transaksi lainnya' : '') + '<br><br>Lanjutkan?';
-                    Swal.fire({
-                        title: 'Konfirmasi Lagi',
-                        html: detailHtml,
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#b83a35',
-                        cancelButtonColor: '#6b625a',
-                        confirmButtonText: 'Ya, Hapus Semua',
-                        cancelButtonText: 'Batal'
-                    }).then(function(secondResult) {
-                        if (!secondResult.isConfirmed) return;
-                        // Final: ketik HAPUS
-                        Swal.fire({
-                            title: 'Konfirmasi Akhir',
-                            html: 'Ketik <strong>HAPUS</strong> (huruf besar) untuk mengkonfirmasi penghapusan semua transaksi:',
-                            input: 'text',
-                            inputPlaceholder: 'HAPUS',
-                            inputValidator: function(value) {
-                                if (value !== 'HAPUS') return 'Anda harus mengetik HAPUS untuk mengkonfirmasi.';
-                                return null;
-                            },
-                            showCancelButton: true,
-                            confirmButtonColor: '#b83a35',
-                            cancelButtonColor: '#6b625a',
-                            confirmButtonText: 'Hapus Semua',
-                            cancelButtonText: 'Batal'
-                        }).then(function(thirdResult) {
-                            if (!thirdResult.isConfirmed) return;
-                            deleteAllTransactionsBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Menghapus...';
-                            deleteAllTransactionsBtn.disabled = true;
-                            var transactionIds = [];
-                            transactionRows.forEach(function(row) {
-                                var deleteBtn = row.querySelector('.delete-transaction');
-                                if (deleteBtn) transactionIds.push(deleteBtn.getAttribute('data-transaction-id'));
-                            });
-                            var csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-                            fetch('/transaction-history/bulk-delete', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-                                body: JSON.stringify({ transaction_ids: transactionIds })
-                            })
-                            .then(function(response) {
-                                if (!response.ok) throw new Error('HTTP error! status: ' + response.status);
-                                return response.json();
-                            })
-                            .then(function(data) {
-                                if (data.success) {
-                                    Swal.fire({ title: 'Berhasil', text: 'Berhasil menghapus ' + data.deleted_count + ' transaksi!', icon: 'success', confirmButtonColor: '#5b3a17' }).then(function() { window.location.reload(); });
-                                } else {
-                                    Swal.fire({ title: 'Error', text: data.message || 'Gagal menghapus transaksi', icon: 'error', confirmButtonColor: '#5b3a17' });
-                                    resetDeleteAllTransactionsButton();
-                                }
-                            })
-                            .catch(function(error) {
-                                console.error('Error:', error);
-                                Swal.fire({ title: 'Error', text: 'Terjadi kesalahan: ' + error.message, icon: 'error', confirmButtonColor: '#5b3a17' });
-                                resetDeleteAllTransactionsButton();
-                            });
-                        });
-                    });
-                });
-            });
-        }
+            }
+        }).then(function(result) {
+            if (!result.isConfirmed) return;
+            Swal.fire({ title: 'Berhasil', text: result.value.message, icon: 'success', confirmButtonColor: '#5b3a17' })
+                .then(() => window.location.reload());
+        });
     });
-    
-    function resetDeleteAllTransactionsButton() {
-        const deleteAllTransactionsBtn = document.getElementById('deleteAllTransactions');
-        if (deleteAllTransactionsBtn) {
-            deleteAllTransactionsBtn.innerHTML = '<i class="fas fa-trash-alt me-1"></i> Delete All Transactions';
-            deleteAllTransactionsBtn.disabled = false;
-        }
-    }
 </script>
 @endpush

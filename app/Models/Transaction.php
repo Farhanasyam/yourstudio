@@ -178,6 +178,14 @@ class Transaction extends Model
         return $this->status === 'pending';
     }
 
+    /** Cash this sale put in the drawer: nothing when non-cash, not paid yet, or cancelled */
+    public function cashInDrawer(): float
+    {
+        return $this->status === 'completed' && $this->payment_method === 'cash' && $this->payment_status !== 'unpaid'
+            ? (float) $this->total_amount
+            : 0.0;
+    }
+
     /**
      * Calculate change amount
      */

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\CashShift;
+use App\Models\CashShiftMovement;
 use App\Models\Item;
 use App\Models\StockMovement;
 use App\Models\Transaction;
@@ -11,9 +13,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class TransactionHistoryController extends Controller
 {
+    public const DELETE_ALL_PHRASE = 'HAPUS SEMUA';
+
     /**
      * Display transaction history
      */
@@ -152,56 +157,49 @@ class TransactionHistoryController extends Controller
     }
 
     /**
-     * Delete ALL transactions in the entire database
+     * Delete ALL transactions in the entire database. Meant for clearing trial data, so it asks for
+     * a typed phrase and the password, and refuses while a drawer is in use.
      */
     public function deleteAllInDatabase(Request $request)
     {
-        try {
-            // Deleting sales records is limited to the super admin (prevents hiding sales)
-            if (!auth()->user()->isSuperAdmin()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Hanya Super Admin yang dapat menghapus transaksi.'
-                ], 403);
+        $refuse = fn (string $message, int $status = 422) => response()->json(['success' => false, 'message' => $message], $status);
+
+        // Deleting sales records is limited to the super admin (prevents hiding sales)
+        if (!auth()->user()->isSuperAdmin()) {
+            return $refuse('Hanya Super Admin yang dapat menghapus transaksi.', 403);
+        }
+        if ($request->input('confirmation') !== self::DELETE_ALL_PHRASE) {
+            return $refuse('Ketik ' . self::DELETE_ALL_PHRASE . ' untuk mengonfirmasi.');
+        }
+        if (!Hash::check((string) $request->input('password'), auth()->user()->password)) {
+            return $refuse('Password salah. Tidak ada transaksi yang dihapus.');
+        }
+
+        // Return sold quantities to stock and delete everything atomically
+        // (DELETE instead of TRUNCATE: TRUNCATE auto-commits and can't be rolled back)
+        return DB::transaction(function () use ($refuse) {
+            // The expected cash of an open shift follows its sales
+            if (CashShift::where('status', 'open')->lockForUpdate()->exists()) {
+                return $refuse('Masih ada shift yang buka. Tutup semua shift dulu, lalu coba lagi.');
+            }
+            $count = Transaction::lockForUpdate()->count();
+            if ($count === 0) {
+                return $refuse('Tidak ada transaksi untuk dihapus.');
             }
 
-            // Get total count of transactions
-            $totalTransactions = Transaction::count();
-            
-            if ($totalTransactions === 0) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No transactions found in the database.'
-                ]);
-            }
-
-            // Return sold quantities to stock and delete everything atomically
-            // (DELETE instead of TRUNCATE: TRUNCATE auto-commits and can't be rolled back)
-            DB::transaction(function () {
-                $this->restoreStock();
-                DB::table('transaction_items')->delete();
-                DB::table('transactions')->delete();
-                StockMovement::detachReference(Transaction::class);
-                // A raw delete skips the model events, so write the audit entry here
-                AuditLog::record('deleted_all', "Menghapus semua transaksi ({$totalTransactions} transaksi)");
-            });
-
-            // Reset auto-increment counters
-            DB::statement('ALTER TABLE transactions AUTO_INCREMENT = 1');
-            DB::statement('ALTER TABLE transaction_items AUTO_INCREMENT = 1');
+            $this->restoreStock();
+            DB::table('transaction_items')->delete();
+            DB::table('transactions')->delete();
+            StockMovement::detachReference(Transaction::class);
+            // A raw delete skips the model events, so write the audit entry here
+            AuditLog::record('deleted_all', "Menghapus semua transaksi ({$count} transaksi)");
 
             return response()->json([
                 'success' => true,
-                'message' => "Successfully deleted ALL {$totalTransactions} transactions and all connected data from the database. The transaction history has been completely cleared.",
-                'deleted_count' => $totalTransactions
+                'message' => "{$count} transaksi dihapus dan stok barangnya dikembalikan.",
+                'deleted_count' => $count,
             ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error deleting all transactions: ' . $e->getMessage()
-            ]);
-        }
+        });
     }
 
     /**
@@ -390,7 +388,8 @@ class TransactionHistoryController extends Controller
             'cancel_reason.required' => 'Alasan pembatalan wajib diisi.',
         ]);
 
-        $result = DB::transaction(function () use ($request, $transaction) {
+        $refundNote = '';
+        $result = DB::transaction(function () use ($request, $transaction, &$refundNote) {
             // Lock the sale so two admins can't cancel it (and return the stock) twice
             $locked = Transaction::whereKey($transaction->id)->lockForUpdate()->first();
             if (!$locked || $locked->status !== 'completed') {
@@ -410,12 +409,20 @@ class TransactionHistoryController extends Controller
                 }
             }
 
+            $refund = $locked->cashInDrawer();
             $locked->update([
                 'status' => 'cancelled',
                 'cancelled_at' => now(),
                 'cancelled_by' => Auth::id(),
                 'cancel_reason' => trim($request->cancel_reason),
             ]);
+
+            $movement = $refund > 0 ? CashShift::cashMoved($locked, CashShiftMovement::REFUND, -$refund) : null;
+            if ($movement) {
+                $refundNote = ' Refund tunai Rp ' . number_format($refund, 0, ',', '.') . ($movement->shift
+                    ? " dikurangkan dari shift {$movement->shift->user->name} yang sedang terbuka."
+                    : ' tidak masuk hitungan shift mana pun karena tidak ada shift yang terbuka.');
+            }
             return true;
         });
 
@@ -425,7 +432,7 @@ class TransactionHistoryController extends Controller
         }
 
         return redirect()->route('transaction-history.show', $transaction->id)
-            ->with('success', "Transaksi {$transaction->transaction_code} dibatalkan dan stok barang sudah dikembalikan.");
+            ->with('success', "Transaksi {$transaction->transaction_code} dibatalkan dan stok barang sudah dikembalikan.{$refundNote}");
     }
 
     /**

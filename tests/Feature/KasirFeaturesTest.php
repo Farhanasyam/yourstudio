@@ -95,6 +95,45 @@ class KasirFeaturesTest extends TestCase
         $this->assertChecksPassed();
     }
 
+    public function test_scanned_code_is_kept_and_over_stock_sale_follows_setting(): void
+    {
+        $kasir = User::where('role', 'kasir')->where('approval_status', 'approved')->first();
+        $admin = User::where('role', 'admin')->where('approval_status', 'approved')->first();
+        $item = Item::create(['name' => 'Kuas Scan', 'sku' => 'KS-1', 'barcode' => '2000001000017', 'category_id' => DB::table('categories')->value('id'), 'purchase_price' => 1000, 'selling_price' => 5000, 'stock_quantity' => 2, 'minimum_stock' => 0, 'unit' => 'pcs', 'is_active' => true]);
+        $sell = fn (array $line, int $paid) => $this->actingAs($kasir)->postJson('/kasir/transaction', ['items' => [$line], 'paid_amount' => $paid, 'payment_method' => 'cash']);
+
+        // ---------- the code the cashier scanned is stored on the line ----------
+        $r = $sell(['id' => $item->id, 'quantity' => 1, 'barcode' => '2000001000017'], 5000);
+        $line = Transaction::find($r->json('transaction_id'))?->transactionItems()->first();
+        $this->check('scanned barcode stored on transaction line', $line && $line->barcode_scanned === '2000001000017', $this->describe($r));
+        $r = $sell(['id' => $item->id, 'quantity' => 1], 5000);
+        $line = Transaction::find($r->json('transaction_id'))?->transactionItems()->first();
+        $this->check('item picked by name: no scanned code', $line && $line->barcode_scanned === '', $this->describe($r));
+
+        // ---------- stock is now 0: refused by default ----------
+        $this->check('setting exists, off by default', SystemSetting::where('key', 'allow_sell_without_stock')->exists() && !SystemSetting::get('allow_sell_without_stock', false));
+        $this->check('over stock refused by default', $sell(['id' => $item->id, 'quantity' => 3], 15000)->getStatusCode() === 422);
+        $this->check('scan of empty item refused by default', $this->actingAs($kasir)->postJson('/kasir/search-barcode', ['barcode' => '2000001000017'])->json('success') === false);
+
+        // ---------- "Boleh Jual Melebihi Stok" on: sold, stock negative, flagged for review ----------
+        $this->actingAs($admin)->put('/settings', ['settings' => ['allow_sell_without_stock' => '1']]);
+        $this->check('catalog sends the setting', (string) $this->actingAs($kasir)->getJson('/kasir/catalog')->json('settings.allow_sell_without_stock') === '1');
+        $this->check('scan of empty item allowed', $this->actingAs($kasir)->postJson('/kasir/search-barcode', ['barcode' => '2000001000017'])->json('success') === true);
+        $r = $sell(['id' => $item->id, 'quantity' => 3], 15000);
+        $t = Transaction::find($r->json('transaction_id'));
+        $this->check('over stock sale saved and flagged', $t && $t->needs_review && !$t->is_offline && str_contains((string) $t->notes, 'Stok Kuas Scan menjadi -3'), $this->describe($r));
+        $this->check('stock went negative', $item->fresh()->stock_quantity === -3);
+        $this->check('admin notified with non-offline title', DB::table('notifications')->where('data', 'like', '%Transaksi Perlu Dicek%')->exists());
+
+        // ---------- the kasir page prints the receipt in a hidden frame: that copy doesn't print itself ----------
+        $receipt = $this->actingAs($kasir)->get("/kasir/receipt/{$t->id}")->getContent();
+        $this->check('normal receipt still auto prints', str_contains($receipt, 'const AUTO_PRINT = true'));
+        $embedded = $this->actingAs($kasir)->get("/kasir/receipt/{$t->id}?embed=1")->getContent();
+        $this->check('embedded receipt does not auto print', str_contains($embedded, 'const AUTO_PRINT = false'));
+
+        $this->assertChecksPassed();
+    }
+
     /** Sum of completed sales this month (what the Sales page and reports count). */
     private function completedSalesThisMonth(): float
     {

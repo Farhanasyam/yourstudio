@@ -7,6 +7,7 @@ use App\Models\TransactionItem;
 use App\Models\Item;
 use App\Models\Barcode;
 use App\Models\CashShift;
+use App\Models\CashShiftMovement;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\SystemSetting;
@@ -93,7 +94,7 @@ class KasirController extends Controller
                         'type' => 'error'
                     ]);
                 }
-                if ($responseData['stock_quantity'] <= 0) {
+                if ($responseData['stock_quantity'] <= 0 && !SystemSetting::get('allow_sell_without_stock', false)) {
                     Cache::forget($cacheKey);
                     return response()->json([
                         'success' => false,
@@ -156,6 +157,7 @@ class KasirController extends Controller
         $settings = SystemSetting::whereIn('key', [
             'store_name', 'store_address', 'store_phone', 'store_instagram',
             'receipt_header', 'receipt_footer', 'auto_print_receipt', 'max_discount_percent',
+            'allow_sell_without_stock',
         ])->pluck('value', 'key');
 
         return response()->json([
@@ -198,6 +200,7 @@ class KasirController extends Controller
                 'items.*.id' => 'required|integer',
                 'items.*.quantity' => 'required|integer|min:1',
                 'items.*.price' => 'nullable|numeric|min:0',
+                'items.*.barcode' => 'nullable|string|max:100',
                 'client_uuid' => 'nullable|uuid',
                 'offline' => 'nullable|boolean',
                 'transaction_code' => ['nullable', 'string', 'max:50', 'regex:/^OFF-[A-Z0-9-]+$/'],
@@ -232,12 +235,17 @@ class KasirController extends Controller
             // Merge duplicate lines so stock is checked against the combined quantity
             $quantities = [];
             $offlinePrices = [];
+            $scannedCodes = []; // the code the cashier scanned for each item (audit), first one wins
             foreach ($request->items as $itemData) {
                 $quantities[$itemData['id']] = ($quantities[$itemData['id']] ?? 0) + (int) $itemData['quantity'];
                 if (isset($itemData['price']) && !isset($offlinePrices[$itemData['id']])) {
                     $offlinePrices[$itemData['id']] = (float) $itemData['price'];
                 }
+                if (!empty($itemData['barcode']) && !isset($scannedCodes[$itemData['id']])) {
+                    $scannedCodes[$itemData['id']] = trim((string) $itemData['barcode']);
+                }
             }
+            $allowOverStock = (bool) SystemSetting::get('allow_sell_without_stock', false);
 
             DB::beginTransaction();
 
@@ -282,11 +290,16 @@ class KasirController extends Controller
                             ], 422);
                         }
                         if ($item->stock_quantity < $qty) {
-                            DB::rollBack();
-                            return response()->json([
-                                'success' => false,
-                                'message' => "Stok {$item->name} tidak cukup. Tersedia: {$item->stock_quantity}, diminta: {$qty}"
-                            ], 422);
+                            if (!$allowOverStock) {
+                                DB::rollBack();
+                                return response()->json([
+                                    'success' => false,
+                                    'message' => "Stok {$item->name} tidak cukup. Tersedia: {$item->stock_quantity}, diminta: {$qty}"
+                                ], 422);
+                            }
+                            // Allowed by "Boleh Jual Melebihi Stok": the goods were there, the stock data is behind
+                            $issues[] = "Stok {$item->name} menjadi " . ($item->stock_quantity - $qty)
+                                . " (stok tercatat {$item->stock_quantity}, terjual {$qty})";
                         }
                         $unitPrice = $dbPrice;
                     }
@@ -360,12 +373,9 @@ class KasirController extends Controller
                     }
                 }
 
-                $notes = null;
-                if ($offline) {
-                    $notes = 'Transaksi offline, disinkron ' . now()->format('d-m-Y H:i');
-                    if ($issues) {
-                        $notes .= "\nPerlu dicek: " . implode('; ', $issues);
-                    }
+                $notes = $offline ? 'Transaksi offline, disinkron ' . now()->format('d-m-Y H:i') : null;
+                if ($issues) {
+                    $notes = trim(($notes ?? '') . "\nPerlu dicek: " . implode('; ', $issues));
                 }
 
                 $paymentMethod = $this->convertPaymentMethod($request->payment_method ?? 'cash');
@@ -402,7 +412,7 @@ class KasirController extends Controller
                         'item_id' => $item->id,
                         'item_name' => $item->name,
                         'item_sku' => $item->sku ?? '',
-                        'barcode_scanned' => '',
+                        'barcode_scanned' => $scannedCodes[$itemId] ?? '',
                         'quantity' => $qty,
                         'unit_price' => $unitPrices[$itemId],
                         'cost_price' => $item->purchase_price ?? 0,
@@ -624,38 +634,53 @@ class KasirController extends Controller
             'payment_method' => 'required_without:payment_status|in:cash,card,transfer,qris',
         ]);
 
-        if ($transaction->status === 'cancelled') {
-            return response()->json(['success' => false, 'message' => 'Transaksi sudah dibatalkan.'], 422);
-        }
+        return DB::transaction(function () use ($request, $transaction) {
+            // Locked, so a double click can't put the same payment in the drawer twice
+            $transaction = Transaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
 
-        $changes = $request->only(['payment_status', 'payment_method']);
+            if ($transaction->status === 'cancelled') {
+                return response()->json(['success' => false, 'message' => 'Transaksi sudah dibatalkan.'], 422);
+            }
 
-        // A cash sale that is paid is money in the drawer, which the shift counts. A kasir could take that
-        // money and then mark the sale non-cash or unpaid so the shift still adds up: only an admin may
-        // make a change that lowers the cash. Changes the other way (e.g. QRIS chosen by mistake) are fine.
-        $inDrawer = fn (string $method, ?string $status) => $method === 'cash' && $status !== 'unpaid';
-        $before = $inDrawer($transaction->payment_method, $transaction->payment_status);
-        $after = $inDrawer($changes['payment_method'] ?? $transaction->payment_method, $changes['payment_status'] ?? $transaction->payment_status);
-        if ($before && !$after && Auth::user()->isKasir()) {
+            $changes = $request->only(['payment_status', 'payment_method']);
+
+            // A cash sale that is paid is money in the drawer, which the shift counts. A kasir could take that
+            // money and then mark the sale non-cash or unpaid so the shift still adds up: only an admin may
+            // make a change that lowers the cash. Changes the other way (e.g. QRIS chosen by mistake) are fine.
+            $inDrawer = fn (string $method, ?string $status) => $method === 'cash' && $status !== 'unpaid';
+            $before = $inDrawer($transaction->payment_method, $transaction->payment_status);
+            $after = $inDrawer($changes['payment_method'] ?? $transaction->payment_method, $changes['payment_status'] ?? $transaction->payment_status);
+            if ($before && !$after && Auth::user()->isKasir()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Mengubah transaksi tunai menjadi non-tunai atau belum lunas hanya bisa dilakukan admin.',
+                ], 403);
+            }
+
+            if (($changes['payment_method'] ?? 'cash') !== 'cash') {
+                $changes['paid_amount'] = $transaction->total_amount;
+                $changes['change_amount'] = 0;
+            }
+            $wasUnpaid = $transaction->payment_status === 'unpaid';
+            $transaction->update($changes);
+
+            // Unpaid invoice paid now: the cash goes into today's drawer. Any other change corrects how the
+            // sale was recorded.
+            if ($wasUnpaid && $transaction->payment_status === 'paid') {
+                // Also recorded when non-cash (amount 0): the method may still be corrected to cash after this
+                CashShift::cashMoved($transaction, CashShiftMovement::SETTLEMENT, $transaction->cashInDrawer());
+            } elseif ($transaction->wasChanged(['payment_method', 'payment_status'])) {
+                CashShift::paymentCorrected($transaction);
+            }
+
             return response()->json([
-                'success' => false,
-                'message' => 'Mengubah transaksi tunai menjadi non-tunai atau belum lunas hanya bisa dilakukan admin.',
-            ], 403);
-        }
-
-        if (($changes['payment_method'] ?? 'cash') !== 'cash') {
-            $changes['paid_amount'] = $transaction->total_amount;
-            $changes['change_amount'] = 0;
-        }
-        $transaction->update($changes);
-
-        return response()->json([
-            'success' => true,
-            'payment_status' => $transaction->payment_status,
-            'payment_method' => $transaction->payment_method,
-            'paid_amount' => (float) $transaction->paid_amount,
-            'change_amount' => (float) $transaction->change_amount,
-        ]);
+                'success' => true,
+                'payment_status' => $transaction->payment_status,
+                'payment_method' => $transaction->payment_method,
+                'paid_amount' => (float) $transaction->paid_amount,
+                'change_amount' => (float) $transaction->change_amount,
+            ]);
+        });
     }
 
     /**

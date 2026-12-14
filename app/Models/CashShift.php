@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * A cashier's shift: the cash in the drawer at the start, the sales made during it,
@@ -101,6 +102,64 @@ class CashShift extends Model
         return $this->hasMany(Transaction::class, 'shift_id');
     }
 
+    public function movements()
+    {
+        return $this->hasMany(CashShiftMovement::class, 'shift_id');
+    }
+
+    /**
+     * Cash was paid back (refund) or received (settlement) just now for a sale. While the sale's own
+     * shift is open its live figures follow the sale. Otherwise the cash left or entered the drawer in
+     * use now: the open shift of whoever handles it, or else of the sale's cashier. The closed shift
+     * keeps what was in its drawer. Call inside a DB transaction, after updating the sale.
+     */
+    public static function cashMoved(Transaction $sale, string $type, float $amount): ?CashShiftMovement
+    {
+        $own = $sale->shift_id ? static::lockForUpdate()->find($sale->shift_id) : null;
+        if ($own?->isOpen()) {
+            return null;
+        }
+
+        $shift = null;
+        foreach (array_filter([Auth::id(), $sale->cashier_id]) as $userId) {
+            // Locked, so the shift can't be closed before this cash is in its count
+            $shift ??= static::where('user_id', $userId)->where('status', 'open')->latest('id')->lockForUpdate()->first();
+        }
+        if (!$own && !$shift) {
+            return null;
+        }
+
+        return CashShiftMovement::create([
+            'shift_id' => $shift?->id,
+            'transaction_id' => $sale->id,
+            'transaction_code' => $sale->transaction_code,
+            'type' => $type,
+            'amount' => $amount,
+            'user_id' => Auth::id(),
+        ]);
+    }
+
+    /**
+     * The payment of a sale was recorded wrongly and is corrected: no cash moves now, so recompute
+     * the shift that took the payment (the one it was settled in, or else the sale's own).
+     */
+    public static function paymentCorrected(Transaction $sale): void
+    {
+        $settlement = CashShiftMovement::where('transaction_id', $sale->id)
+            ->where('type', CashShiftMovement::SETTLEMENT)->latest('id')->first();
+
+        if ($settlement && $sale->payment_status === 'unpaid') {
+            $settlement->delete();
+        } elseif ($settlement) {
+            $settlement->update(['amount' => $sale->cashInDrawer()]);
+        }
+
+        $shiftId = $settlement ? $settlement->shift_id : $sale->shift_id;
+        if ($shiftId) {
+            static::lockForUpdate()->find($shiftId)?->refreshClosedTotals();
+        }
+    }
+
     /** "+Rp 5.000" / "-Rp 5.000" / "Rp 0", for cash differences */
     public static function signedRupiah(float $amount): string
     {
@@ -135,16 +194,27 @@ class CashShift extends Model
             $byMethod[$method] = ['label' => $label, 'count' => (int) $rows->sum('count'), 'total' => (float) $rows->sum('total')];
         }
 
+        // Sales of this shift refunded or settled in a later one: undo that here, it wasn't this drawer's cash
+        $later = CashShiftMovement::whereHas('transaction', fn ($q) => $q->where('shift_id', $this->id))->get(['type', 'amount']);
+        $byMethod['cash']['total'] -= (float) $later->sum('amount');
         $cashSales = $byMethod['cash']['total'];
+
+        // And the other way round: cash in this drawer for sales of earlier shifts
+        $moved = $this->movements()->get(['type', 'amount']);
+        $refunds = -(float) $moved->where('type', CashShiftMovement::REFUND)->sum('amount');
+        $settlements = (float) $moved->where('type', CashShiftMovement::SETTLEMENT)->sum('amount');
 
         return [
             'transaction_count' => (int) $sales->sum('count'),
             'total_sales' => (float) $sales->sum('total'),
             'cash_sales' => $cashSales,
             'non_cash_sales' => (float) $paid->where('payment_method', '!=', 'cash')->sum('total'),
-            'unpaid_sales' => (float) $sales->where('payment_status', 'unpaid')->sum('total'),
+            'unpaid_sales' => (float) $sales->where('payment_status', 'unpaid')->sum('total')
+                + (float) $later->where('type', CashShiftMovement::SETTLEMENT)->sum('amount'),
             'cancelled_count' => $this->transactions()->where('status', 'cancelled')->count(),
-            'expected_cash' => (float) $this->opening_cash + $cashSales,
+            'refunds' => $refunds,
+            'settlements' => $settlements,
+            'expected_cash' => (float) $this->opening_cash + $cashSales + $settlements - $refunds,
             'by_method' => $byMethod,
         ];
     }

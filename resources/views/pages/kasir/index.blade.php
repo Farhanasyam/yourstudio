@@ -20,7 +20,7 @@
                                 <input type="text"
                                        id="barcodeInput"
                                        class="form-control form-control-lg"
-                                       placeholder="Scan barcode atau ketik nama barang / SKU..."
+                                       placeholder="Scan barcode atau ketik nama barang / SKU (12* lalu scan = 12 pcs)"
                                        autocomplete="off"
                                        role="combobox"
                                        aria-autocomplete="list"
@@ -309,6 +309,52 @@ function maxDiscountPercent() {
     return DISCOUNT_LIMITED && !isNaN(limit) ? limit : 100;
 }
 
+function settingOn(key, fallback) {
+    return ['1', 'true', 'on'].includes(String(catalogSettings[key] ?? fallback));
+}
+
+// System Settings > Boleh Jual Melebihi Stok: sell even when the recorded stock is too low
+function allowOverStock() {
+    return settingOn('allow_sell_without_stock', '0');
+}
+
+// ---------- Scan feedback: a short high beep when an item goes in, a low double buzz when not ----------
+// Generated with Web Audio (no sound files, works offline). Browsers allow sound after the first key/click.
+let audioCtx = null;
+function beep(ok) {
+    try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const tones = ok ? [[1760, 0, 0.08]] : [[200, 0, 0.15], [200, 0.2, 0.15]];
+        tones.forEach(function ([freq, start, duration]) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const t = audioCtx.currentTime + start;
+            osc.type = ok ? 'sine' : 'square';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(ok ? 0.2 : 0.12, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + duration);
+        });
+    } catch (e) { /* no audio: the toast still shows */ }
+    if (!ok && navigator.vibrate) navigator.vibrate([80, 60, 80]);
+}
+
+// "12*8991234567890" or "3*cat merah": quantity first, then the code or name
+function parseQuantityPrefix(value) {
+    const m = String(value || '').match(/^(\d{1,4})\s*\*\s*(.*)$/);
+    return m ? { qty: parseInt(m[1], 10), rest: m[2].trim() } : { qty: 1, rest: String(value || '').trim() };
+}
+
+function isValidEan13(code) {
+    if (!/^\d{13}$/.test(code)) return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += parseInt(code[i], 10) * (i % 2 ? 3 : 1);
+    return (10 - sum % 10) % 10 === parseInt(code[12], 10);
+}
+
 // Update cart display
 function updateCart() {
     const cartBody = document.getElementById('cartItems');
@@ -339,6 +385,8 @@ function updateCart() {
             <td class="ps-3">
                 <p class="text-sm font-weight-bold mb-0">${escapeHtml(item.name)}</p>
                 <span class="text-xs text-secondary">${escapeHtml(item.code || '')}</span>
+                ${typeof item.stock === 'number' && item.quantity > item.stock
+                    ? `<span class="badge badge-sm bg-gradient-warning ms-1" title="Transaksi akan ditandai Perlu dicek">Stok tercatat ${item.stock}</span>` : ''}
             </td>
             <td class="text-sm text-end pe-2">Rp ${item.price.toLocaleString()}</td>
             <td class="text-center">
@@ -401,44 +449,47 @@ function updateCart() {
     }, 100);
 }
 
-// Add item to cart
-function addToCart(product) {
+// Add item to cart. `qty` comes from the "12*" prefix; `scanned` is the code the cashier scanned
+// (sent with the sale and kept on the transaction line for auditing).
+function addToCart(product, qty, scanned) {
     if (!product || !product.id) {
         console.error('Invalid product data');
         return;
     }
-    
-    const barcode = 'i' + product.id; // cart key
+    qty = Math.max(1, parseInt(qty, 10) || 1);
 
-    if (cart[barcode]) {
-        cart[barcode].stock = product.stock_quantity;
-        if (!hasStockFor(barcode, cart[barcode].quantity + 1)) return;
-        cart[barcode].quantity++;
-        showAlert(`${product.name} +1 (${cart[barcode].quantity})`, 'success');
-    } else {
-        cart[barcode] = {
-            id: product.id,
-            name: product.name,
-            code: product.barcode || product.sku || '',
-            price: parseFloat(product.selling_price),
-            stock: product.stock_quantity,
-            quantity: 1
-        };
-        if (!hasStockFor(barcode, 1)) { delete cart[barcode]; return; }
-        showAlert(`${product.name} ditambahkan ke keranjang`, 'success');
-    }
-    
+    const barcode = 'i' + product.id; // cart key
+    const line = cart[barcode] || {
+        id: product.id,
+        name: product.name,
+        code: product.barcode || product.sku || '',
+        price: parseFloat(product.selling_price),
+        quantity: 0
+    };
+    line.stock = product.stock_quantity;
+    if (scanned) line.scanned = scanned;
+
+    if (!stockAllows(line, line.quantity + qty)) return;
+    const isNew = line.quantity === 0;
+    line.quantity += qty;
+    cart[barcode] = line;
+    showAlert(isNew && qty === 1 ? `${product.name} ditambahkan ke keranjang` : `${product.name} +${qty} (${line.quantity})`, 'success');
+
     updateCart();
 }
 
-// Check requested quantity against the stock returned by the scan
-function hasStockFor(barcode, quantity) {
-    const item = cart[barcode];
-    if (item && typeof item.stock === 'number' && quantity > item.stock) {
-        showAlert(`Stok ${item.name} hanya ${item.stock}`, 'error');
+// Check a requested quantity against the stock the catalog/scan reported.
+// With "Boleh Jual Melebihi Stok" it is allowed and the cart row shows the recorded stock instead.
+function stockAllows(line, quantity) {
+    if (line && typeof line.stock === 'number' && quantity > line.stock && !allowOverStock()) {
+        showAlert(line.stock > 0 ? `Stok ${line.name} hanya ${line.stock}` : `Stok ${line.name} habis`, 'error');
         return false;
     }
     return true;
+}
+
+function hasStockFor(barcode, quantity) {
+    return stockAllows(cart[barcode], quantity);
 }
 
 // Increase quantity
@@ -499,8 +550,11 @@ function clearCart() {
     showAlert('Keranjang dikosongkan', 'info');
 }
 
-// Show alert with SweetAlert2
+// Show alert with SweetAlert2 (a toast; success and error also beep so the cashier needn't look)
 function showAlert(message, type = 'success') {
+    if (type === 'success' || type === 'error') beep(type === 'success');
+    // A toast would replace an open dialog (payment confirmation, sale done): only beep then
+    if (blockingDialogOpen()) return;
     Swal.fire({
         text: message,
         icon: type,
@@ -512,13 +566,21 @@ function showAlert(message, type = 'success') {
     });
 }
 
+// A SweetAlert dialog (not a toast) is open, e.g. the payment confirmation
+function blockingDialogOpen() {
+    if (!window.Swal || !Swal.isVisible()) return false;
+    const popup = Swal.getPopup();
+    // swal2-hide: the dialog is already closing (its promise resolves before the animation ends)
+    return !!popup && !popup.classList.contains('swal2-toast') && !popup.classList.contains('swal2-hide');
+}
+
 // Put an item from the local catalog in the cart (after a scan or picking it by name)
-function addCatalogItem(item, code) {
+function addCatalogItem(item, code, qty) {
     if (item.price <= 0) {
         showAlert(`Harga jual ${item.name} belum diatur. Atur harga di menu Barang.`, 'error');
         return;
     }
-    if (item.stock <= 0) {
+    if (item.stock <= 0 && !allowOverStock()) {
         showAlert(`Stok ${item.name} habis`, 'error');
         return;
     }
@@ -529,7 +591,7 @@ function addCatalogItem(item, code) {
         sku: item.sku,
         selling_price: item.price,
         stock_quantity: item.stock
-    });
+    }, qty, code);
 }
 
 // ---------- Manual input by item name / SKU ----------
@@ -567,6 +629,7 @@ function highlightMatch(text, query) {
 function renderSuggestions(query) {
     const box = document.getElementById('itemSuggestions');
     const input = document.getElementById('barcodeInput');
+    query = parseQuantityPrefix(query).rest; // "3*cat" searches for "cat"
     // Digits only = probably a barcode being scanned/typed: don't pop up a list for it
     if (query.length < 2 || /^\d+$/.test(query)) {
         hideSuggestions();
@@ -604,11 +667,11 @@ function moveSuggestion(step) {
     });
 }
 
-function pickSuggestion(index) {
+function pickSuggestion(index, qty) {
     const item = suggestionList[index];
     if (!item) return;
-    addCatalogItem(item, '');
     const input = document.getElementById('barcodeInput');
+    addCatalogItem(item, '', qty || parseQuantityPrefix(input.value).qty);
     input.value = '';
     hideSuggestions();
     input.focus();
@@ -627,12 +690,22 @@ function hideSuggestions() {
 
 // Enter in the input: an exact barcode always wins (scanners type fast and end with Enter),
 // otherwise add the highlighted suggestion, otherwise try it as a barcode on the server.
-function submitKasirInput(value) {
-    value = String(value || '').trim();
-    if (!value) return;
+// "12*<code or name>" adds 12 at once.
+function submitKasirInput(raw) {
+    const parsed = parseQuantityPrefix(raw);
+    const value = parsed.rest;
+    const qty = parsed.qty;
+    if (!value) {
+        if (String(raw || '').trim()) showAlert('Ketik jumlah lalu scan, contoh: 12* lalu scan barcode', 'info');
+        return;
+    }
+    if (qty < 1) {
+        showAlert('Jumlah minimal 1', 'error');
+        return;
+    }
     if (catalogByCode[value]) {
         hideSuggestions();
-        scanBarcode(value);
+        scanBarcode(value, qty);
         return;
     }
     if (suggestionQuery !== value) {
@@ -642,16 +715,16 @@ function submitKasirInput(value) {
         suggestionQuery = value;
     }
     if (suggestionIndex >= 0 && suggestionList[suggestionIndex]) {
-        pickSuggestion(suggestionIndex);
+        pickSuggestion(suggestionIndex, qty);
         return;
     }
     hideSuggestions();
-    scanBarcode(value);
+    scanBarcode(value, qty);
 }
 
 // Scan: look the barcode up in the local catalog (instant, works offline).
 // Only a code that is not in the catalog yet (e.g. a barcode added a moment ago) asks the server.
-function scanBarcode(barcode) {
+function scanBarcode(barcode, qty) {
     barcode = String(barcode || '').trim();
     if (!barcode) {
         showAlert('Barcode tidak boleh kosong', 'error');
@@ -659,7 +732,7 @@ function scanBarcode(barcode) {
     }
     const item = catalogByCode[barcode];
     if (item) {
-        addCatalogItem(item, barcode);
+        addCatalogItem(item, barcode, qty);
         return;
     }
     if (!navigator.onLine) {
@@ -681,7 +754,7 @@ function scanBarcode(barcode) {
     })
     .then(data => {
         if (data.success && data.data) {
-            addToCart(data.data);
+            addToCart(data.data, qty, barcode);
             loadCatalog(); // the local catalog was missing this code
         } else {
             showAlert(data.message || 'Produk tidak ditemukan', 'error');
@@ -703,19 +776,37 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Barcode input handler
     barcodeInput.addEventListener('input', function() {
-        const barcode = this.value.trim();
-        
-        // Auto-scan only for complete EAN13 (13 digits). Other types (CODE128/QR are 15 chars)
-        // are submitted by the scanner's Enter key, otherwise they'd be cut off at 13 chars.
-        if (/^\d{13}$/.test(barcode)) {
+        const value = this.value.trim();
+        clearTimeout(barcodeInput._autoTimer);
+        clearTimeout(barcodeInput._suggestTimer);
+        if (!value) { barcodeInput._typingStart = 0; hideSuggestions(); return; }
+        if (!barcodeInput._typingStart) barcodeInput._typingStart = performance.now();
+
+        // Scanners normally end with Enter, which submits. For scanners set up without Enter: a valid
+        // EAN-13 that arrived at scanner speed is submitted once no more characters follow for a moment.
+        // Waiting means a longer code (GTIN-14, CODE128 of digits) is never cut off at 13 characters,
+        // and a code typed by hand still needs Enter.
+        const code = parseQuantityPrefix(value).rest;
+        const scannerSpeed = performance.now() - barcodeInput._typingStart < 400;
+        if (isValidEan13(code) && scannerSpeed) {
             hideSuggestions();
-            scanBarcode(barcode);
-            this.value = ''; // Clear input
+            barcodeInput._autoTimer = setTimeout(function () {
+                const pending = barcodeInput.value;
+                barcodeInput.value = '';
+                barcodeInput._typingStart = 0;
+                closeSaleDone();
+                submitKasirInput(pending);
+            }, 80);
+            return;
+        }
+        // Only "12*" so far (typed by hand): measure scanner speed from the code that follows
+        if (/^\d{1,4}\s*\*$/.test(value)) {
+            barcodeInput._typingStart = 0;
+            hideSuggestions();
             return;
         }
 
         // Typing a name: show matching items (short delay so a fast scanner doesn't flash the list)
-        clearTimeout(barcodeInput._suggestTimer);
         barcodeInput._suggestTimer = setTimeout(() => renderSuggestions(this.value.trim()), 120);
     });
 
@@ -727,11 +818,21 @@ document.addEventListener('DOMContentLoaded', function() {
         if (e.key === 'Enter') {
             e.preventDefault();
             clearTimeout(barcodeInput._suggestTimer);
+            clearTimeout(barcodeInput._autoTimer);
+            barcodeInput._typingStart = 0;
             const value = this.value;
+            // Only "12*" so far: keep it and wait for the scan
+            if (/^\s*\d{1,4}\s*\*\s*$/.test(value)) {
+                showAlert(`Sekarang scan barangnya (${parseInt(value, 10)} pcs)`, 'info');
+                return;
+            }
             this.value = '';
+            closeSaleDone();
             submitKasirInput(value);
         }
     });
+
+    setupScannerCapture(barcodeInput);
 
     // Click a suggestion (mousedown so the input doesn't lose focus first)
     document.getElementById('itemSuggestions').addEventListener('mousedown', function(e) {
@@ -776,6 +877,91 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+
+// ---------- Scans while the cursor is somewhere else ----------
+// A USB/Bluetooth scanner types like a keyboard into whatever has focus. Without this, a scan while the
+// cashier is in "Jumlah Bayar" would type the barcode as the payment and its Enter would start the payment.
+// A scanner types a key every few milliseconds, people much slower: a burst of fast keys ending in Enter
+// is taken out of that field and handled as a scan.
+const SCAN_KEY_GAP_MS = 35;   // max time between two keys of one scan
+const SCAN_MIN_LENGTH = 4;    // shortest code treated as a scan
+
+function setupScannerCapture(barcodeInput) {
+    let burst = null; // { chars, held, el, before, last }
+    let flushTimer = null;
+
+    const isField = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+
+    // The burst was a fast typist after all (no Enter): give the held-back keys to the field
+    function flush() {
+        if (burst && burst.held && isField(burst.el) && burst.el.tagName !== 'SELECT' && document.contains(burst.el)) {
+            const el = burst.el;
+            const text = burst.chars.slice(burst.chars.length - burst.held);
+            try {
+                el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
+            } catch (e) {
+                el.value += text; // number inputs have no text selection
+            }
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        burst = null;
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.target === barcodeInput) return; // the barcode input handles its own keys
+        if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+        if (e.key === 'Shift' || e.key === 'CapsLock') return; // scanners press Shift for capital letters
+        const now = performance.now();
+
+        if (e.key === 'Enter') {
+            const scan = burst;
+            clearTimeout(flushTimer);
+            // A known code, or something long enough to be one: fast typing such as "50000" + Enter in
+            // Jumlah Bayar stays a payment amount
+            const looksLikeCode = scan && (catalogByCode[scan.chars] || scan.chars.length >= 8);
+            if (!scan || scan.chars.length < SCAN_MIN_LENGTH || !looksLikeCode || now - scan.last > 100) {
+                flush(); // a person pressing Enter: give back any held keys first
+                return;
+            }
+            burst = null;
+
+            // It was a scan: keep the Enter away from buttons/dialogs and undo what reached the field
+            e.preventDefault();
+            e.stopPropagation();
+            if (isField(scan.el) && scan.el.value !== scan.before && document.contains(scan.el)) {
+                scan.el.value = scan.before;
+                scan.el.dispatchEvent(new Event(scan.el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+            }
+
+            if (blockingDialogOpen() && !saleDoneOpen) {
+                // e.g. the payment confirmation is open: adding items now would change a sale being paid
+                beep(false);
+                return;
+            }
+            closeSaleDone(); // next customer is already being scanned
+            barcodeInput.focus();
+            submitKasirInput(scan.chars);
+            return;
+        }
+
+        if (e.key.length !== 1 || e.repeat) { clearTimeout(flushTimer); flush(); return; }
+
+        if (!burst || now - burst.last > SCAN_KEY_GAP_MS) {
+            clearTimeout(flushTimer);
+            flush();
+            burst = { chars: '', held: 0, el: e.target, before: isField(e.target) ? e.target.value : null, last: now };
+        }
+        burst.chars += e.key;
+        burst.last = now;
+        // From the third fast key on it is almost surely a scanner: keep the rest out of the field
+        if (burst.chars.length >= 3) {
+            e.preventDefault();
+            burst.held++;
+        }
+        clearTimeout(flushTimer);
+        flushTimer = setTimeout(flush, 120);
+    }, true);
+}
 
 function loadCatalog() {
     if (!window.KasirOffline || !navigator.onLine) { renderStatus(); return Promise.resolve(); }
@@ -937,6 +1123,78 @@ function processPayment() {
 // Prevent double submit
 let paymentInProgress = false;
 
+// The "sale done" dialog is open; scanning the next customer's first item closes it
+let saleDoneOpen = false;
+
+function closeSaleDone() {
+    if (!saleDoneOpen) return;
+    saleDoneOpen = false;
+    Swal.close();
+}
+
+function autoPrintEnabled() {
+    return settingOn('auto_print_receipt', '1');
+}
+
+// Print the server receipt from a hidden frame, so the cashier stays on this page.
+// embed=1 stops the receipt page printing itself; this page decides when to print.
+function printReceiptFrame(transactionId) {
+    let frame = document.getElementById('receiptFrame');
+    if (!frame) {
+        frame = document.createElement('iframe');
+        frame.id = 'receiptFrame';
+        frame.title = 'Struk';
+        frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0;';
+        document.body.appendChild(frame);
+    }
+    const print = function () {
+        try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+        catch (e) { window.open(`/kasir/receipt/${transactionId}`, '_blank'); }
+        // Not while the "sale done" dialog is open: its buttons must keep the focus (Enter = Transaksi Baru)
+        if (!blockingDialogOpen()) document.getElementById('barcodeInput').focus();
+    };
+    if (frame.dataset.transactionId === String(transactionId) && frame.dataset.loaded === '1') {
+        print(); // reprint: already loaded
+        return;
+    }
+    frame.dataset.transactionId = String(transactionId);
+    frame.dataset.loaded = '0';
+    frame.onload = function () { frame.dataset.loaded = '1'; setTimeout(print, 300); };
+    frame.src = `/kasir/receipt/${transactionId}?embed=1`;
+}
+
+// After a saved sale: cart is already empty and ready for the next customer
+function showSaleDone(data, totals, paid) {
+    const id = data.transaction_id;
+    const change = paid - totals.total;
+    const autoPrint = autoPrintEnabled();
+    if (autoPrint) printReceiptFrame(id);
+
+    saleDoneOpen = true;
+    Swal.fire({
+        title: 'Pembayaran berhasil',
+        html: `<div class="text-sm mb-2">${escapeHtml(data.transaction_code || '')}</div>`
+            + (change > 0 ? `<div class="text-sm">Kembalian</div><div class="h2 font-weight-bolder mb-0">${formatRp(change)}</div>` : '')
+            + (data.needs_review ? '<div class="text-xs text-warning mt-2">Ditandai "Perlu dicek" (stok tercatat kurang)</div>' : '')
+            + '<div class="text-xs text-secondary mt-3">Scan barang berikutnya untuk langsung mulai transaksi baru</div>',
+        icon: 'success',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: 'Transaksi Baru',
+        denyButtonText: autoPrint ? 'Cetak Ulang' : 'Cetak Struk',
+        cancelButtonText: 'Invoice A4',
+        denyButtonColor: '#5b3a17',
+        cancelButtonColor: '#8392ab',
+        returnFocus: false,
+        focusConfirm: true
+    }).then(function (r) {
+        saleDoneOpen = false;
+        if (r.isDenied) printReceiptFrame(id);
+        else if (r.dismiss === Swal.DismissReason.cancel) window.open(`/kasir/invoice/${id}`, '_blank');
+        document.getElementById('barcodeInput').focus();
+    });
+}
+
 function resetPaymentButton() {
     paymentInProgress = false;
     const btn = document.getElementById('processPaymentBtn');
@@ -950,6 +1208,10 @@ function resetSaleForm() {
     document.getElementById('discountType').value = 'amount';
     document.getElementById('customerName').value = '';
     document.getElementById('paidAmount').value = '0';
+    // Back to cash, or the next sale would be recorded with this customer's method
+    const method = document.getElementById('paymentMethod');
+    method.value = 'cash';
+    method.dispatchEvent(new Event('change')); // shows the cash fields again
     updateCart();
 }
 
@@ -975,7 +1237,7 @@ function processPaymentTransaction(totals, paid) {
     const items = [];
     for (let key in cart) {
         const item = cart[key];
-        items.push({ id: item.id, name: item.name, price: item.price, quantity: item.quantity });
+        items.push({ id: item.id, name: item.name, price: item.price, quantity: item.quantity, barcode: item.scanned || '' });
     }
 
     const paymentMethodSelect = document.getElementById('paymentMethod');
@@ -1011,15 +1273,9 @@ function processPaymentTransaction(totals, paid) {
             return res.json().then(function (data) {
                 if (res.ok && data.success) {
                     KasirOffline.adjustCatalogStock(items);
-                    Swal.fire({
-                        title: 'Pembayaran Berhasil!',
-                        text: 'Transaksi telah diproses. Mencetak struk...',
-                        icon: 'success',
-                        showConfirmButton: false,
-                        timer: 2000
-                    }).then(() => {
-                        window.location.href = `/kasir/receipt/${data.transaction_id}`;
-                    });
+                    indexCatalog(KasirOffline.getCatalog());
+                    clearAfterSale();
+                    showSaleDone(data, totals, paid);
                 } else {
                     // The server checked the sale and refused it (stock, price...): nothing to retry
                     resetPaymentButton();
@@ -1045,17 +1301,23 @@ function saveOfflineSale(sale, reason) {
     indexCatalog(KasirOffline.getCatalog());
     clearAfterSale();
 
-    const autoPrint = ['1', 'true', 'on'].includes(String(catalogSettings.auto_print_receipt ?? '1'));
+    const autoPrint = autoPrintEnabled();
     if (autoPrint) printOfflineReceipt(queued);
+    saleDoneOpen = true;
+    const change = sale.paid_amount - sale.total_amount;
     Swal.fire({
         title: 'Transaksi disimpan offline',
-        html: `${escapeHtml(reason)}.<br>Struk <b>${escapeHtml(sale.transaction_code)}</b> tersimpan di perangkat ini dan akan dikirim otomatis saat online.`,
+        html: `${escapeHtml(reason)}.<br>Struk <b>${escapeHtml(sale.transaction_code)}</b> tersimpan di perangkat ini dan akan dikirim otomatis saat online.`
+            + (change > 0 ? `<div class="text-sm mt-3">Kembalian</div><div class="h2 font-weight-bolder mb-0">${formatRp(change)}</div>` : ''),
         icon: 'info',
         showCancelButton: true,
         confirmButtonText: autoPrint ? 'Cetak ulang struk' : 'Cetak struk',
-        cancelButtonText: 'Transaksi baru'
+        cancelButtonText: 'Transaksi baru',
+        returnFocus: false
     }).then(function (r) {
+        saleDoneOpen = false;
         if (r.isConfirmed) printOfflineReceipt(queued);
+        document.getElementById('barcodeInput').focus();
     });
     renderStatus();
 }

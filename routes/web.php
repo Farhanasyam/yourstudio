@@ -205,7 +205,7 @@ Route::group(['middleware' => ['auth', 'approved', 'prevent.back']], function ()
 	Route::get('/transaction-history-export', [TransactionHistoryController::class, 'export'])->name('transaction-history.export');
 	Route::get('/api/recent-transactions', [TransactionHistoryController::class, 'getRecentTransactions'])->name('api.recent-transactions');
 	Route::post('/transaction-history/bulk-delete', [TransactionHistoryController::class, 'bulkDelete'])->name('transaction-history.bulk-delete');
-	Route::post('/transaction-history/delete-all-in-database', [TransactionHistoryController::class, 'deleteAllInDatabase'])->name('transaction-history.delete-all-in-database');
+	Route::post('/transaction-history/delete-all-in-database', [TransactionHistoryController::class, 'deleteAllInDatabase'])->middleware('throttle:5,1')->name('transaction-history.delete-all-in-database');
 	
 	// Search Routes
 	Route::get('/api/search/global', [SearchController::class, 'globalSearch'])->name('api.search.global');
