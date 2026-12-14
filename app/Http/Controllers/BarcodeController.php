@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Barcode;
 use App\Models\Category;
 use App\Models\Item;
-use App\Models\SystemSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -176,9 +175,7 @@ class BarcodeController extends Controller
             }
         }
 
-        $storeName = SystemSetting::get('store_name') ?: 'YOUR STUDIO';
-
-        return view('pages.barcodes.labels', compact('labels', 'skipped', 'storeName'));
+        return view('pages.barcodes.labels', compact('labels', 'skipped'));
     }
 
     /**

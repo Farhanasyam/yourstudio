@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cetak Label Barcode</title>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700;800&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@800;900&family=Inter:wght@400;600;700;800&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif; background: #e3e7ec; color: #222; }
@@ -73,9 +73,8 @@
             height: var(--h);
             flex-shrink: 0;
         }
-        /* Theme colours: black on a thermal printer, cheerful colours on a colour printer */
-        :root { --ink: #000; --c1: #000; --c2: #000; --c3: #000; --c4: #000; --face: #fff; }
-        body.colour { --ink: #2d2a4a; --c1: #ff4f8b; --c2: #ffbf1f; --c3: #1fb3a3; --c4: #7b5cff; --face: #ffbf1f; }
+        /* Solid black only: a thermal printer turns any colour into grey specks */
+        :root { --ink: #000; --c1: #000; --c2: #000; --c3: #000; --c4: #000; }
 
         .label {
             position: relative;
@@ -104,21 +103,6 @@
             justify-content: space-between;
             gap: var(--gap-in);
         }
-        .label .brand {
-            flex-shrink: 0;
-            align-self: center;
-            max-width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: var(--brand-size);
-            font-weight: 600;
-            line-height: 1;
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            white-space: nowrap;
-        }
-        .label .brand span { overflow: hidden; text-overflow: ellipsis; }
         .label .head { display: flex; align-items: center; justify-content: center; gap: var(--gap-in); flex-shrink: 0; min-width: 0; }
         .label .name {
             font-size: var(--name-size);
@@ -133,9 +117,8 @@
             color: var(--ink);
         }
         .label .code { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-        .label .code svg { display: block; flex-shrink: 0; }
-        .label .code img { display: block; flex-shrink: 0; }
-        .label .code canvas { display: none; }
+        /* overflow: when printing, browsers shift text to a whole pixel; clipping there cut the digits off */
+        .label .code svg { display: block; flex-shrink: 0; overflow: visible; }
         .label .price-row { flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 0.35em; font-size: var(--price-size); }
         .label .price {
             flex-shrink: 0;
@@ -146,13 +129,23 @@
         }
         .label .price .cur { font-size: 0.62em; font-weight: 600; margin-right: 0.15em; }
 
+        /* ---------- Studio: the price on a stroke of paint, because the shop sells paint ----------
+           No frame: the paper edge is the frame, so the barcode can use the full width.
+           Nunito is the app's typeface; its round ends match the hand-lettered logo. */
+        body.style-studio .label { font-family: 'Nunito', 'Segoe UI', sans-serif; text-align: left; }
+        /* Short, wide labels: name left, price right */
+        .label.studio .head { justify-content: space-between; align-items: center; gap: calc(var(--gap-in) * 1.4); }
+        .label.studio .text { flex: 1; min-width: 0; }
+        .label.studio .name { font-weight: 800; line-height: 1.12; text-wrap: pretty; }
+        .label.studio .price { position: relative; color: #fff; font-weight: 900; padding: 0.24em 0.95em 0.26em 0.5em; font-variant-numeric: lining-nums; }
+        .label.studio .price .cur { font-weight: 800; }
+        .label.studio .price b { position: relative; font-weight: inherit; }
+        .label.studio .paint { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+        /* Most labels: stacked on the centre line */
+        .label.studio.stack .head { flex-direction: column; justify-content: flex-start; }
+        .label.studio.stack .text { flex: none; width: 100%; text-align: center; }
+
         /* ---------- Ceria: scalloped frame, ribbon banner, price tag with a hole ---------- */
-        body.style-ceria .label .brand {
-            background: var(--c4);
-            color: #fff;
-            padding: 0.32em 1.25em 0.28em;
-            clip-path: polygon(0 0, 100% 0, calc(100% - 0.6em) 50%, 100% 100%, 0 100%, 0.6em 50%);
-        }
         body.style-ceria .label .price {
             position: relative;
             background: var(--c1);
@@ -173,21 +166,12 @@
             background: #fff;
         }
 
+        body.style-ceria .label:not(.compact) .head { padding: 0 1.2mm; } /* clear of the corner sparkle */
+
         /* ---------- Permen: candy-stripe header, stitched frame, hearts around the price ---------- */
-        body.style-permen .label .brand {
-            align-self: stretch;
-            padding: 0.32em 0.4em;
-            border-radius: 0.5em;
-            background: repeating-linear-gradient(-45deg, var(--c1) 0 0.42mm, #fff 0.42mm 1.15mm);
-        }
-        body.style-permen .label .brand span {
-            background: #fff;
-            color: var(--ink);
-            border: var(--line) solid var(--ink);
-            border-radius: 99px;
-            padding: 0.2em 0.85em 0.16em;
-        }
-        body.style-permen .label .brand.bar { padding: 0; height: var(--bar-h); }
+        body.style-permen .label .bar { flex-shrink: 0; height: var(--bar-h); border-radius: 0.5mm; position: relative; overflow: hidden; }
+        /* Drawn as SVG lines: a CSS gradient prints as grey specks on a thermal printer */
+        .label .stripes { position: absolute; inset: 0; width: 100%; height: 100%; }
         body.style-permen .label .price {
             background: var(--ink);
             color: #fff;
@@ -197,17 +181,13 @@
         body.style-permen .label .price-row::before,
         body.style-permen .label .price-row::after { content: '\2665'; color: var(--c1); font-size: 0.75em; }
 
-        /* ---------- Konfeti: confetti border, smiley banner, wavy-underlined price ---------- */
-        body.style-konfeti .label .brand { gap: 0.4em; color: var(--ink); }
-        body.style-konfeti .label .brand svg { width: 1.15em; height: 1.15em; flex-shrink: 0; }
+        /* ---------- Konfeti: confetti border, wavy-underlined price ---------- */
         body.style-konfeti .label .price {
             color: var(--ink);
-            text-decoration: underline wavy var(--c1);
-            text-decoration-thickness: 0.07em;
-            text-underline-offset: 0.16em;
-            text-decoration-skip-ink: none;
-            padding-bottom: 0.18em;
+            position: relative;
+            padding-bottom: 0.26em;
         }
+        .label .price .wave { position: absolute; left: 0; bottom: 0; width: 100%; height: 0.2em; }
 
         /* ---------- Minimal: no decoration ---------- */
         body.style-minimal .label { font-family: 'Inter', sans-serif; }
@@ -219,7 +199,7 @@
         .label.compact .name { flex: 1; min-width: 0; text-align: left; }
         body.hide-name .label.compact .head { justify-content: center; }
         body.hide-name .label .name, body.hide-price .label .price, body.hide-price .label .price-row { display: none; }
-        body.hide-name .label:not(.compact) .head, body.hide-name.hide-price .label .head { display: none; }
+        body.hide-name .label:not(.compact):not(.studio) .head, body.hide-name.hide-price .label .head { display: none; }
 
         @media print {
             body { background: #fff; }
@@ -247,15 +227,14 @@
         </label>
         <label>Gaya
             <select id="styleSelect">
+                <option value="studio">Studio (harga di sapuan cat)</option>
                 <option value="ceria">🎀 Ceria (pita &amp; label harga)</option>
                 <option value="permen">🍬 Permen (garis permen &amp; hati)</option>
                 <option value="konfeti">🎉 Konfeti (taburan konfeti)</option>
                 <option value="minimal">Minimal (tanpa hiasan)</option>
             </select>
         </label>
-        <label title="Untuk printer warna. Printer thermal hanya bisa hitam, jadi biarkan mati."><input type="checkbox" id="colour"> Berwarna</label>
         <label><input type="checkbox" id="fillPage" checked> <span id="fillLabel">Isi penuh baris</span></label>
-        <label title="Muncul di label yang tingginya minimal 25 mm"><input type="checkbox" id="showBrand" checked> Nama toko</label>
         <label><input type="checkbox" id="showName" checked> Nama barang</label>
         <label><input type="checkbox" id="showPrice" checked> Harga</label>
         <label>Printer
@@ -286,6 +265,7 @@
     @if($total === 0)
         <div class="empty">Tidak ada label untuk dicetak. Pilih barang di halaman Barcode.</div>
     @else
+        <div class="notice no-print" id="scanWarning" role="status" hidden></div>
         <div class="preview-bar no-print">
             <span>Pratinjau hasil cetak: <b id="summary"></b></span>
             <label>Zoom
@@ -300,12 +280,11 @@
         <div class="preview" id="preview"></div>
     @endif
 
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="{{ asset('assets/js/plugins/jsbarcode.min.js') }}"></script>
+    <script src="{{ asset('assets/js/plugins/qrcode.min.js') }}"></script>
     <script>
         const LABELS = @json($labels);
-        const STORE_NAME = @json($storeName);
-        const STYLES = ['ceria', 'permen', 'konfeti', 'minimal'];
+        const STYLES = ['studio', 'ceria', 'permen', 'konfeti', 'minimal'];
 
         // Label sizes. Thermal rolls: every printed "page" is one row of `cols` labels (the roll's pitch).
         // A4: rows of labels fill an A4 sheet.
@@ -341,8 +320,17 @@
             });
         }
 
+        // Tried in order, for the whole sheet at once, until every barcode is tall enough to scan
+        const FIT_STEPS = [
+            { text: 1, dropLines: 0 },
+            { text: 0.88, dropLines: 0 },
+            { text: 0.76, dropLines: 0 },
+            { text: 0.76, dropLines: 1 },
+        ];
+
         // Paper and text sizes for a label size. Small labels get small text, big labels are capped.
-        function layout(size, style) {
+        // `fit` is one of FIT_STEPS: how much the text gives way to the barcode.
+        function layout(size, style, fit = FIT_STEPS[0]) {
             const small = Math.min(size.w, size.h);
             const side = size.cols > 1 ? 1 : 0;
             const rowW = size.cols * size.w + (size.cols - 1) * size.gap;
@@ -366,13 +354,22 @@
                 radius: clamp(small * 0.1, 1, 4),
                 line: size.h >= 60 ? 0.35 : 0.25,
                 barH: clamp(size.h * 0.07, 1, 3),
-                brand: !compact && size.h >= 25 && size.w >= 30,
-                brandSize: clamp(Math.min(size.h * 0.055, size.w * 0.045), 1.4, 3.2),
                 gapIn: clamp(small * 0.04, 0.4, 2.5),
                 nameSize: compact ? clamp(size.h * 0.12, 1.9, 3) : clamp(Math.min(size.h * 0.1, size.w * 0.08), 1.9, 6),
                 priceSize: compact ? clamp(size.h * 0.13, 2.1, 3.4) : clamp(Math.min(size.h * 0.12, size.w * 0.095), 2.1, 8),
-                nameLines: compact ? 1 : size.h >= 60 ? 3 : size.h >= 28 ? 2 : 1,
+                nameLines: (size.h >= 60 ? 3 : 2) - fit.dropLines,
+                minCode: clamp(size.h * 0.28, 5.5, 14), // room the barcode needs, digits included
             };
+            if (style === 'studio') {
+                // Stacked, so a long name gets the full width; only short, wide labels go side by side
+                l.stack = size.h >= 24 || size.w < 38;
+                l.compact = false;
+                l.nameSize = clamp(Math.min(size.h * 0.11, size.w * (l.stack ? 0.072 : 0.058)), 1.9, 8);
+                l.priceSize = clamp(Math.min(size.h * (l.stack ? 0.15 : 0.17), size.w * (l.stack ? 0.13 : 0.092)), 2.5, 14);
+                l.nameLines = (l.stack && size.h < 60 ? 2 : 3) - fit.dropLines;
+            }
+            l.nameSize = Math.max(1.8, l.nameSize * fit.text);
+            l.priceSize = Math.max(2, l.priceSize * fit.text);
             if (size.a4) {
                 l.pageW = A4.w; l.pageH = A4.h; l.top = A4.top;
                 l.rowsPerPage = Math.max(1, Math.floor((A4.h - A4.top - A4.bottom) / size.h));
@@ -384,57 +381,88 @@
             return l;
         }
 
-        // Draw the barcode in the room left for it on the label, sized in mm. Every bar is a whole
-        // number of printer dots wide, so a thermal printer prints sharp, even bars that scan easily.
-        function drawCode(box, label, size, dpi) {
-            // Box size in mm, from its share of the label (works at any zoom)
-            const labelRect = box.closest('.label').getBoundingClientRect();
+        // Size in mm of the room left for the barcode (its share of the label, so any zoom works)
+        function codeRoom(box, size) {
+            const mmPerPx = size.w / Math.max(box.closest('.label').getBoundingClientRect().width, 1);
             const rect = box.getBoundingClientRect();
-            const mmPerPx = size.w / Math.max(labelRect.width, 1);
-            const boxW = Math.max(rect.width * mmPerPx, 1), boxH = Math.max(rect.height * mmPerPx, 1);
-            box.innerHTML = '';
+            return { w: Math.max(rect.width * mmPerPx, 1), h: Math.max(rect.height * mmPerPx, 1) };
+        }
+
+        // Bars of a code as a string of 1 (black) and 0 (white), one character per module
+        function encode(label) {
+            const read = format => {
+                const out = {};
+                JsBarcode(out, label.value, { format, flat: true, displayValue: false });
+                return out.encodings.map(e => e.data).join('');
+            };
+            try { return { bars: read(label.type), ean: label.type === 'EAN13' }; }
+            catch (e) { return { bars: read('CODE128'), ean: false }; } // e.g. bad EAN check digit
+        }
+
+        // Draw the code in the room left for it, sized in mm. Every module is a whole number of printer
+        // dots wide, so a thermal printer prints sharp, even bars, and the white margin scanners need
+        // (quiet zone) is part of the drawing. Returns false when the bars come out too thin to scan.
+        function drawCode(box, label, size, dpi) {
+            const room = codeRoom(box, size);
+            const dot = 25.4 / dpi;
+            const maxDots = Math.max(1, Math.round((room.w > 70 ? 0.63 : 0.5) / dot)); // wider bars only on the big labels
+            const svg = (w, h, mod, inner) => {
+                box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f2(w)} ${f2(h)}" style="width:${f2(w * mod)}mm;height:${f2(h * mod)}mm">${inner}</svg>`;
+            };
 
             if (label.type === 'QR') {
-                const side = Math.min(boxW, boxH);
-                try { new QRCode(box, { text: label.value, width: 512, height: 512, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { box.textContent = label.value; }
-                box.querySelectorAll('img').forEach(img => { img.style.width = side + 'mm'; img.style.height = side + 'mm'; });
-                return;
+                const qr = new QRCode(document.createElement('div'), { text: label.value, correctLevel: QRCode.CorrectLevel.M })._oQRCode;
+                const n = qr.getModuleCount(), quiet = 2, total = n + quiet * 2;
+                const side = Math.min(room.w, room.h);
+                const dots = Math.min(Math.floor(side / (total * dot)), maxDots * 2);
+                let d = '';
+                for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x + quiet} ${y + quiet}h1v1h-1z`;
+                svg(total, total, dots >= 1 ? dots * dot : side / total, `<path d="${d}" fill="#000" shape-rendering="crispEdges"/>`);
+                return dots >= 2;
             }
 
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            box.appendChild(svg);
-            // Units: one unit = one module (the narrowest bar)
-            const draw = (height, fontSize, textMargin) => {
-                const opts = {
-                    width: 1, height: height, margin: 0, fontSize: fontSize, textMargin: textMargin, displayValue: true,
-                    font: '"Roboto Mono", "Consolas", monospace', fontOptions: '500', background: 'transparent', lineColor: '#000',
-                };
-                try { JsBarcode(svg, label.value, Object.assign({ format: label.type }, opts)); }
-                catch (e) { JsBarcode(svg, label.value, Object.assign({ format: 'CODE128' }, opts)); } // e.g. bad EAN check digit
-                return parseFloat(svg.getAttribute('width'));
-            };
-            const unitsW = draw(10, 10, 1);
+            const { bars, ean } = encode(label);
+            const n = bars.length;
+            // Quiet zones in modules [left, right]; the tight ones only where they keep the bars 2 dots wide.
+            // EAN-13 prints its first digit in the left one.
+            const full = ean ? [11, 7] : [10, 10], tight = ean ? [7, 3] : [3, 3];
+            const dotsFor = q => Math.floor(room.w / ((q[0] + n + q[1]) * dot));
+            const useFull = dotsFor(full) >= 2 || dotsFor(tight) < 2;
+            const quiet = useFull ? full : tight;
+            const total = quiet[0] + n + quiet[1];
+            const dots = Math.min(dotsFor(quiet), maxDots);
+            const mod = dots >= 1 ? dots * dot : room.w / total;
 
-            // Module width: as many whole dots as fit (max 0.5 mm); if even one dot is too wide, just fit the box
-            const dot = 25.4 / dpi;
-            const dots = Math.min(Math.floor(boxW / (unitsW * dot)), Math.max(1, Math.round(0.5 / dot)));
-            const mod = dots >= 1 ? dots * dot : boxW / unitsW;
+            // Digits under the bars (left out on a label too short for both)
+            const text = label.value;
+            let font = Math.max(1.6, Math.min(3.2, room.h * 0.22)) / mod;
+            font = ean ? Math.min(font, 10) : Math.min(font, total / (text.length * 0.62));
+            const gap = font * 0.15;
+            const textH = room.h >= 4.5 ? gap + font * (ean ? 0.75 : 0.95) : 0; // EAN has digits only: nothing below the baseline
+            const barH = Math.min(room.h / mod - textH, total * 0.6, 36 / mod);
 
-            const digitMm = Math.max(1.5, Math.min(3.2, boxH * 0.22));
-            const gapMm = Math.max(0.2, digitMm * 0.12);
-            let barMm = boxH - digitMm - gapMm;
-            barMm = Math.max(3, Math.min(barMm, unitsW * mod * 0.6, 25));
-            draw(barMm / mod, digitMm / mod, gapMm / mod);
+            let d = '';
+            for (const m of bars.matchAll(/1+/g)) {
+                // EAN-13 guard bars (start, middle, end) reach down between the digits
+                const guard = ean && (m.index < 3 || (m.index >= 45 && m.index < 50) || m.index >= 92);
+                d += `M${quiet[0] + m.index} 0h${m[0].length}v${f2(barH + (guard ? textH * 0.5 : 0))}h-${m[0].length}z`;
+            }
+            let inner = `<path d="${d}" fill="#000" shape-rendering="crispEdges"/>`;
+            if (textH) {
+                const t = (x, str, width) => `<text x="${f2(x)}" y="${f2(barH + gap + font * 0.73)}" text-anchor="middle"${width ? ` textLength="${f2(width)}"` : ''}>${escapeHtml(str)}</text>`;
+                const group = Math.min(38, font * 4.6);
+                inner += `<g fill="#000" font-family="'Roboto Mono', Consolas, monospace" font-weight="500" font-size="${f2(font)}">`
+                    + (ean
+                        ? t(quiet[0] - 1.5 - font * 0.3, text[0]) + t(quiet[0] + 24, text.slice(1, 7), group) + t(quiet[0] + 71, text.slice(7), group)
+                        : t(total / 2, text))
+                    + '</g>';
+            }
+            svg(total, barH + textH, mod, inner);
+            return dots >= 2;
+        }
 
-            const w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
-            svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-            svg.setAttribute('shape-rendering', 'crispEdges');
-            svg.removeAttribute('width');
-            svg.removeAttribute('height');
-            // Too tall for a very short label: shrink to fit (bars lose their whole-dot widths, but it fits)
-            const fit = Math.min(1, boxH / (h * mod));
-            svg.style.width = (w * mod * fit) + 'mm';
-            svg.style.height = (h * mod * fit) + 'mm';
+        function escapeHtml(text) {
+            return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         }
 
         function priceHtml(price) {
@@ -530,23 +558,47 @@
             }
             return `<svg class="deco" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
         }
-        const SMILEY = '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" style="fill:var(--face);stroke:var(--ink)" stroke-width="1.6"/>'
-            + '<circle cx="7" cy="8" r="1.4" style="fill:var(--ink)"/><circle cx="13" cy="8" r="1.4" style="fill:var(--ink)"/>'
-            + '<path d="M5.8 11.6q4.2 4.6 8.4 0" fill="none" style="stroke:var(--ink)" stroke-width="1.6" stroke-linecap="round"/></svg>';
+        // Candy stripes for the Permen header, long enough for the widest label (the header clips them)
+        function stripesSvg(W) {
+            const px = 96 / 25.4, step = 1.6 * px, tall = 8 * px;
+            let d = '';
+            for (let x = -tall; x < W * px; x += step) d += `M${f2(x)} ${f2(tall)}L${f2(x + tall)} 0`;
+            return `<svg class="stripes"><path d="${d}" fill="none" style="stroke:var(--c1)" stroke-width="${f2(0.55 * px)}"/></svg>`;
+        }
+        const WAVE = '<svg class="wave" viewBox="0 0 80 5" preserveAspectRatio="none"><path d="M1 2.5q2.4 -4 4.8 0' + 't4.8 0'.repeat(15)
+            + '" fill="none" style="stroke:var(--c1)" stroke-width="1.6"/></svg>';
 
-        function makeLabel(label, compact, brand, style, deco) {
+        // One loaded brush stroke, left to right, drying out at the end. Stretches to the price's width.
+        const PAINT = '<svg class="paint" viewBox="0 0 100 30" preserveAspectRatio="none"><path fill="#000" d="'
+            + 'M2.5 10C1 6 5 3.6 12 3.4C30 2.2 62 1.2 96 2.2L90.5 5.2L99 6.4L92.5 9L100 11.6L94 13.8L98 16.4L91.5 18.6L97 21.6L88 23.4L92 26.2'
+            + 'C70 28.4 34 29 10 28.2C4 27.8 1.6 25.6 3 22.4C1 20 .6 17 2.2 15C1.2 13.4 1.4 11.6 2.5 10Z"/>'
+            + '<path d="M88 8.2L96 7.9M86 15.3L95.5 15M87 21L93 20.8" fill="none" stroke="#fff" stroke-width="0.9"/></svg>';
+
+        function makeStudioLabel(label, l) {
+            const el = document.createElement('div');
+            el.className = 'label studio' + (l.stack ? ' stack' : '');
+            el.innerHTML = '<div class="card"><div class="head"><div class="text">'
+                + '<div class="name"></div></div>'
+                + (label.price > 0 ? `<div class="price">${PAINT}<b>${priceHtml(label.price)}</b></div>` : '')
+                + '</div><div class="code"></div></div>';
+            el.querySelector('.name').textContent = label.name;
+            el._label = label;
+            return el;
+        }
+
+        function makeLabel(label, l, style, deco) {
+            if (style === 'studio') return makeStudioLabel(label, l);
+            const compact = l.compact;
             const el = document.createElement('div');
             el.className = 'label' + (compact ? ' compact' : '');
-            const price = label.price > 0 ? `<div class="price">${priceHtml(label.price)}</div>` : '';
-            const smile = style === 'konfeti' ? SMILEY : '';
+            const price = label.price > 0 ? `<div class="price">${priceHtml(label.price)}${style === 'konfeti' ? WAVE : ''}</div>` : '';
             el.innerHTML = deco + '<div class="card">'
-                + (brand ? `<div class="brand">${smile}<span></span>${smile}</div>` : style === 'permen' ? '<div class="brand bar"></div>' : '')
+                + (style === 'permen' ? `<div class="bar">${stripesSvg(currentSize().w)}</div>` : '')
                 + (compact
                     ? `<div class="head"><div class="name"></div>${price}</div><div class="code"></div>`
                     : `<div class="head"><div class="name"></div></div><div class="code"></div>${price ? `<div class="price-row">${price}</div>` : ''}`)
                 + '</div>';
             el.querySelector('.name').textContent = label.name;
-            if (brand) el.querySelector('.brand span').textContent = STORE_NAME;
             el._label = label;
             return el;
         }
@@ -556,20 +608,38 @@
             if (!preview) return;
             const size = currentSize();
             const style = $('styleSelect').value;
-            const l = layout(size, style);
-            const brand = l.brand && $('showBrand').checked;
             const root = document.documentElement.style;
-            const vars = {
-                '--w': size.w + 'mm', '--h': size.h + 'mm', '--cols': size.cols, '--gap': size.gap + 'mm',
-                '--inset': l.inset + 'mm', '--bar-h': l.barH + 'mm', '--radius': l.radius + 'mm', '--line': l.line + 'mm',
-                '--brand-size': l.brandSize + 'mm', '--gap-in': l.gapIn + 'mm', '--name-size': l.nameSize + 'mm', '--price-size': l.priceSize + 'mm',
-                '--name-lines': l.nameLines, '--page-w': l.pageW + 'mm', '--page-h': l.pageH + 'mm', '--page-top': l.top + 'mm',
-            };
-            Object.entries(vars).forEach(([k, v]) => root.setProperty(k, v));
             document.body.classList.toggle('hide-name', !$('showName').checked);
             document.body.classList.toggle('hide-price', !$('showPrice').checked);
-            document.body.classList.toggle('colour', $('colour').checked);
             STYLES.forEach(s => document.body.classList.toggle('style-' + s, s === style));
+
+            // Give the text as much room as possible while every barcode stays tall enough to scan
+            // and, where possible, no name is cut off.
+            let l;
+            const tryStep = fit => {
+                l = layout(size, style, fit);
+                const vars = {
+                    '--w': size.w + 'mm', '--h': size.h + 'mm', '--cols': size.cols, '--gap': size.gap + 'mm',
+                    '--inset': l.inset + 'mm', '--bar-h': l.barH + 'mm', '--radius': l.radius + 'mm', '--line': l.line + 'mm',
+                    '--gap-in': l.gapIn + 'mm', '--name-size': l.nameSize + 'mm', '--price-size': l.priceSize + 'mm',
+                    '--name-lines': l.nameLines, '--page-w': l.pageW + 'mm', '--page-h': l.pageH + 'mm', '--page-top': l.top + 'mm',
+                };
+                Object.entries(vars).forEach(([k, v]) => root.setProperty(k, v));
+                const probe = document.createElement('div');
+                probe.className = 'row';
+                LABELS.forEach(label => probe.appendChild(makeLabel(label, l, style, '')));
+                preview.replaceChildren(probe);
+                const lowest = Math.min(...Array.from(probe.querySelectorAll('.code'), box => codeRoom(box, size).h));
+                const cut = Array.from(probe.querySelectorAll('.name')).some(el => el.scrollHeight > el.clientHeight + 2);
+                return { fit, tall: lowest >= l.minCode, cut };
+            };
+            const tries = [];
+            for (const fit of FIT_STEPS) {
+                tries.push(tryStep(fit));
+                if (tries.at(-1).tall && !tries.at(-1).cut) break;
+            }
+            const best = tries.find(t => t.tall && !t.cut) || tries.find(t => t.tall) || tries.at(-1);
+            if (best !== tries.at(-1)) tryStep(best.fit);
             const deco = decoSvg(style, size.w, size.h, l);
             const dpi = parseInt($('dpiSelect').value, 10) || 203;
             $('fillLabel').textContent = size.a4 ? 'Isi penuh halaman' : 'Isi penuh baris';
@@ -599,20 +669,27 @@
                 for (let r = 0; r < onPage.length; r += size.cols) {
                     const row = document.createElement('div');
                     row.className = 'row';
-                    onPage.slice(r, r + size.cols).forEach(label => row.appendChild(makeLabel(label, l.compact, brand, style, deco)));
+                    onPage.slice(r, r + size.cols).forEach(label => row.appendChild(makeLabel(label, l, style, deco)));
                     page.appendChild(row);
                 }
                 preview.appendChild(wrap);
             }
 
             // Draw each item's barcode once at this size, then copy it to its other labels
-            const drawn = new Map();
+            const drawn = new Map(), thin = new Set();
             preview.querySelectorAll('.label').forEach(el => {
                 const box = el.querySelector('.code');
                 const key = el._label.value;
-                if (!drawn.has(key)) { drawCode(box, el._label, size, dpi); drawn.set(key, box.innerHTML); }
+                if (!drawn.has(key)) {
+                    if (!drawCode(box, el._label, size, dpi)) thin.add(el._label.name);
+                    drawn.set(key, box.innerHTML);
+                }
                 else box.innerHTML = drawn.get(key);
             });
+
+            $('scanWarning').hidden = thin.size === 0;
+            $('scanWarning').textContent = thin.size === 0 ? ''
+                : `Kode terlalu panjang untuk ukuran label ini, garisnya sangat tipis dan mungkin sulit di-scan: ${[...thin].join(', ')}. Pakai label yang lebih lebar.`;
 
             const extra = all.length - chosen;
             $('summary').textContent = `${pages} ${size.a4 ? 'halaman A4' : 'lembar label'} · ${all.length} label`
@@ -622,10 +699,8 @@
             store('fill', $('fillPage').checked ? '1' : '0');
             store('name', $('showName').checked ? '1' : '0');
             store('price', $('showPrice').checked ? '1' : '0');
-            store('colour', $('colour').checked ? '1' : '0');
             store('dpi', $('dpiSelect').value);
-            store('style', style);
-            store('brand', $('showBrand').checked ? '1' : '0');
+            store('look', style);
             if (size.id === 'custom') store('custom', JSON.stringify({ w: size.w, h: size.h, cols: size.cols, gap: size.gap }));
         }
 
@@ -656,11 +731,10 @@
         $('fillPage').checked = stored('fill', '1') === '1';
         $('showName').checked = stored('name', '1') === '1';
         $('showPrice').checked = stored('price', '1') === '1';
-        $('colour').checked = stored('colour', '0') === '1';
         $('dpiSelect').value = stored('dpi', '203') === '300' ? '300' : '203';
-        const savedStyle = stored('style', 'ceria');
-        $('styleSelect').value = STYLES.includes(savedStyle) ? savedStyle : 'ceria';
-        $('showBrand').checked = stored('brand', '1') === '1';
+        // "look", not the old "style" key, so every browser starts on the Studio design once
+        const savedStyle = stored('look', 'studio');
+        $('styleSelect').value = STYLES.includes(savedStyle) ? savedStyle : 'studio';
 
         function onSizeChange() {
             $('customSize').classList.toggle('show', $('sizeSelect').value === 'custom');
@@ -668,14 +742,14 @@
             applyZoom(true);
         }
         $('sizeSelect').addEventListener('change', onSizeChange);
-        ['styleSelect', 'fillPage', 'showBrand', 'showName', 'showPrice', 'colour', 'dpiSelect'].forEach(id => $(id).addEventListener('change', render));
+        ['styleSelect', 'fillPage', 'showName', 'showPrice', 'dpiSelect'].forEach(id => $(id).addEventListener('change', render));
         ['cW', 'cH', 'cCols', 'cGap'].forEach(id => $(id).addEventListener('input', () => { render(); applyZoom(true); }));
         if ($('zoomSelect')) $('zoomSelect').addEventListener('change', () => applyZoom(false));
 
         // Barcodes are measured on screen, so wait for the web font before the first draw
         // (the barcode digits' font is only used inside the SVGs, so ask for it explicitly)
         const fontsReady = document.fonts
-            ? Promise.all([document.fonts.ready, document.fonts.load('500 10px "Roboto Mono"'), document.fonts.load('600 10px "Fredoka"')]).catch(() => {})
+            ? Promise.all([document.fonts.ready, document.fonts.load('500 10px "Roboto Mono"'), document.fonts.load('600 10px "Fredoka"'), document.fonts.load('800 10px "Nunito"'), document.fonts.load('900 10px "Nunito"')]).catch(() => {})
             : Promise.resolve();
         fontsReady.then(onSizeChange);
     </script>

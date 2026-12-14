@@ -94,6 +94,10 @@ class CoreFlowsTest extends TestCase
         $html = $r->getContent();
         $this->check('Labels page for two items', $r->getStatusCode() === 200 && str_contains($html, '2 barang') && str_contains($html, '5 label'), $this->describe($r));
         $this->check('Label prints the EAN-13 first', str_contains($html, '"value":"8992761111113"') || str_contains($html, '"value":"' . $gen->barcode_value . '"'));
+        // Labels must print without internet: the barcode libraries come from this app, not a CDN
+        preg_match_all('#<script src="([^"]+)"#', $html, $scripts);
+        $local = array_filter($scripts[1], fn ($src) => str_starts_with($src, asset('assets/')) && is_file(public_path(parse_url($src, PHP_URL_PATH))));
+        $this->check('Label barcode libraries are served locally', count($scripts[1]) === 2 && count($local) === 2, implode(', ', $scripts[1]));
         $this->check('Printed barcode marked printed', Barcode::where('item_id', $item->id)->where('is_printed', true)->exists());
         $noCode = Item::create(['name' => 'Belum Ada', 'sku' => 'UJI-NC', 'category_id' => $cat->id, 'purchase_price' => 1, 'selling_price' => 2, 'stock_quantity' => 1, 'minimum_stock' => 0, 'unit' => 'pcs']);
         $this->check('Item without barcode listed as skipped', str_contains($this->get("/barcodes/labels?items[{$noCode->id}]=1")->getContent(), 'belum punya barcode'));
