@@ -11,21 +11,24 @@
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Item Details</h6>
+                            <h6>Detail Barang</h6>
                             <div>
                                 @if($item->allBarcodes->isNotEmpty())
                                     <a href="{{ route('barcodes.labels', ['items' => [$item->id => 1]]) }}" target="_blank" class="btn btn-success btn-sm">
-                                        <i class="fas fa-print"></i> Cetak Barcode
+                                        <i class="fas fa-print"></i> Cetak Label
                                     </a>
                                 @endif
                                 <a href="{{ route('stock-card.index', ['item_id' => $item->id]) }}" class="btn btn-info btn-sm">
                                     <i class="fas fa-clipboard-list"></i> Kartu Stok
                                 </a>
                                 <a href="{{ route('items.edit', $item) }}" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-edit"></i> Edit Item
+                                    <i class="fas fa-edit"></i> Edit
+                                </a>
+                                <a href="{{ route('items.create') }}" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-plus" aria-hidden="true"></i> Tambah Barang Lagi
                                 </a>
                                 <a href="{{ route('items.index') }}" class="btn btn-secondary btn-sm">
-                                    <i class="fas fa-arrow-left"></i> Back to Items
+                                    <i class="fas fa-arrow-left"></i> Kembali
                                 </a>
                             </div>
                         </div>
@@ -36,7 +39,7 @@
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
-                                            <label class="form-control-label text-sm font-weight-bold">Item Name</label>
+                                            <label class="form-control-label text-sm font-weight-bold">Nama Barang</label>
                                             <p class="form-control-static">{{ $item->name }}</p>
                                         </div>
                                     </div>
@@ -50,14 +53,14 @@
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
-                                            <label class="form-control-label text-sm font-weight-bold">Category</label>
-                                            <p class="form-control-static">{{ $item->category->name ?? 'N/A' }}</p>
+                                            <label class="form-control-label text-sm font-weight-bold">Kategori</label>
+                                            <p class="form-control-static">{{ $item->category->name ?? '-' }}</p>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group">
                                             <label class="form-control-label text-sm font-weight-bold">Supplier</label>
-                                            <p class="form-control-static">{{ $item->supplier->name ?? 'N/A' }}</p>
+                                            <p class="form-control-static">{{ $item->supplier->name ?? '-' }}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -65,14 +68,14 @@
                                     @if(auth()->user()->canViewCost())
                                     <div class="col-md-6">
                                         <div class="form-group">
-                                            <label class="form-control-label text-sm font-weight-bold">Purchase Price</label>
+                                            <label class="form-control-label text-sm font-weight-bold">Harga Beli</label>
                                             <p class="form-control-static">Rp {{ number_format($item->purchase_price, 0, ',', '.') }}</p>
                                         </div>
                                     </div>
                                     @endif
                                     <div class="col-md-6">
                                         <div class="form-group">
-                                            <label class="form-control-label text-sm font-weight-bold">Selling Price</label>
+                                            <label class="form-control-label text-sm font-weight-bold">Harga Jual</label>
                                             <p class="form-control-static">Rp {{ number_format($item->selling_price, 0, ',', '.') }}</p>
                                         </div>
                                     </div>
@@ -80,19 +83,19 @@
                                 <div class="row">
                                     <div class="col-md-4">
                                         <div class="form-group">
-                                            <label class="form-control-label text-sm font-weight-bold">Stock Quantity</label>
+                                            <label class="form-control-label text-sm font-weight-bold">Stok di Toko</label>
                                             <p class="form-control-static">{{ $item->stock_quantity }} {{ $item->unit }}</p>
                                         </div>
                                     </div>
                                     <div class="col-md-4">
                                         <div class="form-group">
-                                            <label class="form-control-label text-sm font-weight-bold">Minimum Stock</label>
+                                            <label class="form-control-label text-sm font-weight-bold">Stok Minimum</label>
                                             <p class="form-control-static">{{ $item->minimum_stock }} {{ $item->unit }}</p>
                                         </div>
                                     </div>
                                     <div class="col-md-4">
                                         <div class="form-group">
-                                            <label class="form-control-label text-sm font-weight-bold">Unit</label>
+                                            <label class="form-control-label text-sm font-weight-bold">Satuan</label>
                                             <p class="form-control-static">{{ $item->unit }}</p>
                                         </div>
                                     </div>
@@ -100,8 +103,8 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <div class="form-group">
-                                            <label class="form-control-label text-sm font-weight-bold">Description</label>
-                                            <p class="form-control-static">{{ $item->description ?? 'No description available' }}</p>
+                                            <label class="form-control-label text-sm font-weight-bold">Deskripsi</label>
+                                            <p class="form-control-static">{{ $item->description ?? 'Tidak ada deskripsi' }}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -109,28 +112,28 @@
                             <div class="col-md-4">
                                 <div class="card">
                                     <div class="card-header">
-                                        <h6 class="mb-0">Stock Status</h6>
+                                        <h6 class="mb-0">Status Stok</h6>
                                     </div>
                                     <div class="card-body">
-                                        @if($item->stock_quantity <= $item->minimum_stock)
+                                        @if($item->stock_quantity > 0 && $item->stock_quantity <= $item->minimum_stock)
                                             <div class="alert alert-danger mb-0">
                                                 <i class="fas fa-exclamation-triangle"></i>
-                                                <strong>Low Stock!</strong><br>
-                                                Current: {{ $item->stock_quantity }} {{ $item->unit }}<br>
+                                                <strong>Stok menipis</strong><br>
+                                                Sekarang: {{ $item->stock_quantity }} {{ $item->unit }}<br>
                                                 Minimum: {{ $item->minimum_stock }} {{ $item->unit }}
                                             </div>
-                                        @elseif($item->stock_quantity == 0)
+                                        @elseif($item->stock_quantity <= 0)
                                             <div class="alert alert-warning mb-0">
                                                 <i class="fas fa-exclamation-circle"></i>
-                                                <strong>Out of Stock!</strong><br>
-                                                Current: {{ $item->stock_quantity }} {{ $item->unit }}
+                                                <strong>Stok habis</strong><br>
+                                                Sekarang: {{ $item->stock_quantity }} {{ $item->unit }}
                                             </div>
                                         @else
                                             <div class="alert alert-success mb-0">
                                                 <i class="fas fa-check-circle"></i>
-                                                <strong>In Stock</strong><br>
-                                                Current: {{ $item->stock_quantity }} {{ $item->unit }}<br>
-                                                Available: {{ $item->stock_quantity - $item->minimum_stock }} {{ $item->unit }}
+                                                <strong>Tersedia</strong><br>
+                                                Sekarang: {{ $item->stock_quantity }} {{ $item->unit }}<br>
+                                                Di atas minimum: {{ $item->stock_quantity - $item->minimum_stock }} {{ $item->unit }}
                                             </div>
                                         @endif
                                     </div>
@@ -138,7 +141,7 @@
                                 
                                 <div class="card mt-3">
                                     <div class="card-header">
-                                        <h6 class="mb-0">Item Information</h6>
+                                        <h6 class="mb-0">Informasi Barang</h6>
                                     </div>
                                     <div class="card-body">
                                         <div class="row">
@@ -146,21 +149,21 @@
                                                 <small class="text-muted">Status</small>
                                                 <p class="mb-0">
                                                     @if($item->is_active)
-                                                        <span class="badge badge-sm bg-gradient-success">Active</span>
+                                                        <span class="badge badge-sm bg-gradient-success">Aktif</span>
                                                     @else
-                                                        <span class="badge badge-sm bg-gradient-secondary">Inactive</span>
+                                                        <span class="badge badge-sm bg-gradient-secondary">Nonaktif</span>
                                                     @endif
                                                 </p>
                                             </div>
                                             <div class="col-6">
-                                                <small class="text-muted">Created</small>
+                                                <small class="text-muted">Dibuat</small>
                                                 <p class="mb-0">{{ $item->created_at->format('d/m/Y') }}</p>
                                             </div>
                                         </div>
                                         <div class="row mt-2">
                                             @if(auth()->user()->canViewCost())
                                             <div class="col-6">
-                                                <small class="text-muted">Profit Margin</small>
+                                                <small class="text-muted">Margin Laba</small>
                                                 <p class="mb-0">
                                                     @php
                                                         $margin = $item->selling_price > 0 ? (($item->selling_price - $item->purchase_price) / $item->selling_price) * 100 : 0;
@@ -170,7 +173,7 @@
                                             </div>
                                             @endif
                                             <div class="col-6">
-                                                <small class="text-muted">Last Updated</small>
+                                                <small class="text-muted">Terakhir Diperbarui</small>
                                                 <p class="mb-0">{{ $item->updated_at->format('d/m/Y') }}</p>
                                             </div>
                                         </div>

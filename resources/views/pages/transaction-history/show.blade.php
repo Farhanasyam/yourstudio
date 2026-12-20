@@ -229,12 +229,12 @@
                         <hr class="my-4">
 
                         <!-- Transaction Items -->
-                        <h6 class="text-uppercase text-sm font-weight-bolder mb-3">Detail Item</h6>
+                        <h6 class="text-uppercase text-sm font-weight-bolder mb-3">Detail Barang</h6>
                         <div class="table-responsive">
                             <table class="table align-items-center mb-0">
                                 <thead>
                                     <tr>
-                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Item</th>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Barang</th>
                                         <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">SKU</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Harga Satuan</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Qty</th>
@@ -279,7 +279,7 @@
                                 </tbody>
                                 <tfoot>
                                     <tr class="bg-light">
-                                        <td colspan="4" class="text-end font-weight-bold">Total Item:</td>
+                                        <td colspan="4" class="text-end font-weight-bold">Jumlah Barang:</td>
                                         <td class="text-center font-weight-bold">{{ $transaction->transactionItems->sum('quantity') }}</td>
                                         <td class="text-center font-weight-bold text-success">Rp {{ number_format($transaction->subtotal, 0, ',', '.') }}</td>
                                     </tr>

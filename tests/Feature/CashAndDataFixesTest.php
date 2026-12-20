@@ -221,7 +221,7 @@ class CashAndDataFixesTest extends TestCase
         // Stock adjustment: a smaller or removed decrease raises the stock
         $set(5);
         $adjust = fn (int $qty) => ['item_id' => $item->id, 'type' => 'decrease', 'quantity' => $qty, 'reason' => 'damaged', 'adjustment_date' => today()->toDateString()];
-        $this->post('/stock-adjustments', $adjust(4));
+        $this->post('/stock-opname', ['location' => 'offline', 'reason' => 'damaged', 'items' => [['item_id' => $item->id, 'quantity' => 4]]]);
         $adj = \App\Models\StockAdjustment::latest('id')->first();
         $set(-10);
         foreach ([3 => -9, 4 => -9] as $qty => $expected) {

@@ -32,9 +32,9 @@
                                     <div class="col-md-2">
                                         <select name="approval_status" class="form-select">
                                             <option value="">Semua Status</option>
-                                            <option value="pending" {{ request('approval_status') == 'pending' ? 'selected' : '' }}>Pending</option>
-                                            <option value="approved" {{ request('approval_status') == 'approved' ? 'selected' : '' }}>Approved</option>
-                                            <option value="rejected" {{ request('approval_status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
+                                            <option value="pending" {{ request('approval_status') == 'pending' ? 'selected' : '' }}>Menunggu</option>
+                                            <option value="approved" {{ request('approval_status') == 'approved' ? 'selected' : '' }}>Disetujui</option>
+                                            <option value="rejected" {{ request('approval_status') == 'rejected' ? 'selected' : '' }}>Ditolak</option>
                                         </select>
                                     </div>
                                     <div class="col-md-2">
@@ -57,10 +57,10 @@
                                 <thead>
                                     <tr>
                                         <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">User</th>
-                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Role</th>
-                                        <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status Approval</th>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Peran</th>
+                                        <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Persetujuan</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status Aktif</th>
-                                        <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Approved By</th>
+                                        <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Disetujui Oleh</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Dibuat</th>
                                         <th class="text-secondary opacity-7">Aksi</th>
                                     </tr>
@@ -89,11 +89,11 @@
                                             </td>
                                             <td class="align-middle text-center text-sm">
                                                 @if($user->approval_status == 'pending')
-                                                    <span class="badge badge-sm bg-gradient-warning">Pending</span>
+                                                    <span class="badge badge-sm bg-gradient-warning">Menunggu</span>
                                                 @elseif($user->approval_status == 'approved')
-                                                    <span class="badge badge-sm bg-gradient-success">Approved</span>
+                                                    <span class="badge badge-sm bg-gradient-success">Disetujui</span>
                                                 @else
-                                                    <span class="badge badge-sm bg-gradient-danger">Rejected</span>
+                                                    <span class="badge badge-sm bg-gradient-danger">Ditolak</span>
                                                 @endif
                                             </td>
                                             <td class="align-middle text-center">
@@ -150,7 +150,7 @@
                                                         <form id="delete-form-user-{{ $user->id }}" action="{{ route('user-management.destroy', $user) }}" method="POST" class="d-inline">
                                                             @csrf
                                                             @method('DELETE')
-                                                            <button type="button" class="btn btn-link text-danger p-1 mb-0" title="Delete"
+                                                            <button type="button" class="btn btn-link text-danger p-1 mb-0" title="Hapus"
                                                                     onclick="deleteConfirmation('delete-form-user-{{ $user->id }}')">
                                                                 <i class="fas fa-trash text-sm"></i>
                                                             </button>

@@ -1,64 +1,4 @@
-@php
-    $user = auth()->user();
-
-    // One list drives the whole menu. 'active' is a route pattern so a sub-page
-    // (create, edit, show) keeps its menu item marked as the current place.
-    $groups = [
-        [
-            'label' => null,
-            'show' => true,
-            'links' => [
-                ['route' => 'dashboard', 'active' => 'dashboard', 'icon' => 'fa-house', 'text' => 'Dashboard'],
-                ['route' => 'guide.index', 'active' => 'guide.*', 'icon' => 'fa-book-open', 'text' => 'Panduan'],
-            ],
-        ],
-        [
-            'label' => 'Inventori',
-            'show' => $user->canManageItems(),
-            'links' => [
-                ['route' => 'items.index', 'active' => 'items.*', 'icon' => 'fa-box', 'text' => 'Barang'],
-                ['route' => 'categories.index', 'active' => 'categories.*', 'icon' => 'fa-tags', 'text' => 'Kategori'],
-                ['route' => 'suppliers.index', 'active' => 'suppliers.*', 'icon' => 'fa-truck', 'text' => 'Supplier'],
-                ['route' => 'stock-in.index', 'active' => 'stock-in.*', 'icon' => 'fa-dolly', 'text' => 'Stok Masuk'],
-                ['route' => 'stock-adjustments.index', 'active' => 'stock-adjustments.*', 'icon' => 'fa-scale-balanced', 'text' => 'Penyesuaian Stok'],
-                ['route' => 'stock-card.index', 'active' => 'stock-card.*', 'icon' => 'fa-clipboard-list', 'text' => 'Kartu Stok'],
-                ['route' => 'stock-locations.index', 'active' => 'stock-locations.*', 'icon' => 'fa-warehouse', 'text' => 'Stok Gudang & Online'],
-                ['route' => 'stock-transfers.index', 'active' => 'stock-transfers.*', 'icon' => 'fa-right-left', 'text' => 'Pindah Stok'],
-                ['route' => 'shopee.index', 'active' => 'shopee.*', 'icon' => 'fa-bag-shopping', 'text' => 'Penjualan Shopee'],
-            ],
-        ],
-        [
-            'label' => 'Penjualan',
-            'show' => true,
-            'links' => [
-                ['route' => 'kasir.index', 'active' => 'kasir.*', 'icon' => 'fa-cash-register', 'text' => 'Kasir'],
-                ['route' => 'shifts.index', 'active' => 'shifts.*', 'icon' => 'fa-user-clock', 'text' => 'Shift Kasir'],
-                ['route' => 'transaction-history.index', 'active' => 'transaction-history.*', 'icon' => 'fa-receipt', 'text' => 'Riwayat Transaksi'],
-                ['route' => 'sales.index', 'active' => 'sales.*', 'icon' => 'fa-chart-column', 'text' => 'Rekap Penjualan'],
-                ['route' => 'barcodes.index', 'active' => 'barcodes.*', 'icon' => 'fa-barcode', 'text' => 'Barcode'],
-            ],
-        ],
-        [
-            'label' => 'Laporan',
-            'show' => $user->canViewReports(),
-            'links' => [
-                ['route' => 'reports.index', 'active' => 'reports.*', 'icon' => 'fa-file-lines', 'text' => 'Laporan'],
-            ],
-        ],
-        [
-            'label' => 'Pengaturan',
-            'show' => true,
-            'links' => array_values(array_filter([
-                ['route' => 'profile', 'active' => 'profile', 'icon' => 'fa-user', 'text' => 'Profil Saya'],
-                $user->isSuperAdmin() ? ['route' => 'user-management.index', 'active' => 'user-management.*', 'icon' => 'fa-users', 'text' => 'Manajemen User'] : null,
-                $user->isSuperAdmin() ? ['route' => 'invoice-settings.index', 'active' => 'invoice-settings.*', 'icon' => 'fa-file-invoice', 'text' => 'Pengaturan Invoice'] : null,
-                $user->isSuperAdmin() ? ['route' => 'audit-logs.index', 'active' => 'audit-logs.*', 'icon' => 'fa-user-shield', 'text' => 'Audit Log'] : null,
-                $user->isSuperAdmin() ? ['route' => 'sql-import.index', 'active' => 'sql-import.*', 'icon' => 'fa-database', 'text' => 'Import SQL'] : null,
-                ($user->isAdmin() || $user->isSuperAdmin()) ? ['route' => 'settings.index', 'active' => 'settings.*', 'icon' => 'fa-gear', 'text' => 'Pengaturan Sistem'] : null,
-            ])),
-        ],
-    ];
-@endphp
+@php $groups = \App\Support\Menu::groups(auth()->user()); @endphp
 <aside class="sidenav bg-white navbar navbar-vertical navbar-expand-xs border-0 border-radius-xl my-2 fixed-start ms-4"
     id="sidenav-main" aria-label="Menu utama">
     <div class="sidenav-header">
@@ -74,7 +14,6 @@
     <nav class="collapse navbar-collapse w-auto h-auto" id="sidenav-collapse-main" aria-label="Navigasi">
         <ul class="navbar-nav flex-column">
             @foreach ($groups as $group)
-                @continue(!$group['show'] || empty($group['links']))
                 @if ($group['label'])
                     <li class="nav-section" role="presentation">{{ $group['label'] }}</li>
                 @endif

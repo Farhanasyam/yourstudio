@@ -147,6 +147,12 @@ class Barcode extends Model
             || Item::where('barcode', $value)->exists();
     }
 
+    /** A code the shop made itself has to be printed; a code from the packaging (EAN/UPC) is already on the goods. */
+    public static function needsLabel(string $value): bool
+    {
+        return !preg_match('/^(\d{8}|\d{12}|[013-9]\d{12}|\d{14})$/', $value);
+    }
+
     public static function ean13CheckDigit(string $first12): int
     {
         $sum = 0;

@@ -5,12 +5,40 @@
     @include('components.alert')
 
     <div class="container-fluid py-4">
+        {{-- Opening the shift. Required by the store: selling stays hidden until it is open. Otherwise it sits behind
+             the "Buka shift" badge. renderShift() keeps this right afterwards, also without a connection. --}}
+        @php
+            $shiftOpen = (bool) $shiftState['id'];
+            $locked = $shiftState['required'] && !$shiftOpen;
+        @endphp
+        <div @class(['collapse', 'show' => $locked, 'd-none' => $shiftOpen]) id="openShiftCard">
+            <div class="card mb-3">
+                <div class="card-body p-3">
+                    <form method="POST" action="{{ route('shifts.store') }}" id="openShiftForm" class="row g-2 align-items-end">
+                        @csrf
+                        <div class="col-md">
+                            <h6 class="mb-1">Buka shift<span id="openShiftFirst" @class(['d-none' => !$locked])> dulu sebelum berjualan</span></h6>
+                            <p class="text-sm text-secondary mb-0">Hitung uang tunai di laci, lalu isi jumlahnya. Isi 0 jika laci kosong.</p>
+                        </div>
+                        <div class="col-8 col-md-3">
+                            <label for="opening_cash" class="form-label mb-1">Modal awal di laci (Rp)</label>
+                            <input type="number" min="0" step="1" inputmode="numeric" name="opening_cash" id="opening_cash"
+                                   class="form-control" required>
+                        </div>
+                        <div class="col-4 col-md-auto">
+                            <button type="submit" id="openShiftButton" class="btn btn-primary w-100 mb-0">Buka Shift</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
         <!-- Barcode Scanner Section -->
         <div class="row">
             <div class="col-12">
                 <div class="card mb-3">
                     <div class="card-body p-3">
-                        <div class="row align-items-center">
+                        <div @class(['row align-items-center mb-2', 'd-none' => $locked]) id="scanRow">
                             <div class="col-auto">
                                 <div class="icon icon-shape bg-gradient-primary shadow text-center border-radius-md">
                                     <i class="fas fa-barcode text-lg opacity-10" aria-hidden="true"></i>
@@ -32,7 +60,7 @@
                             </div>
                         </div>
                         {{-- Connection / offline queue status (filled by the script below) --}}
-                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2 text-xs" id="kasirStatusBar">
+                        <div class="d-flex flex-wrap align-items-center gap-2 text-xs" id="kasirStatusBar">
                             <span class="badge bg-gradient-success" id="connectionBadge">
                                 <i class="fas fa-wifi me-1"></i><span id="connectionText">Online</span>
                             </span>
@@ -42,15 +70,14 @@
                             <button type="button" class="badge border-0 bg-gradient-danger d-none" id="failedBadge" onclick="showFailedSales()">
                                 <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i><span id="failedText">0 gagal sinkron</span>
                             </button>
-                            @if($openShift)
-                                <a href="{{ route('shifts.show', $openShift) }}" class="badge bg-gradient-info text-white" title="Lihat / tutup shift">
-                                    <i class="fas fa-user-clock me-1"></i>Shift sejak {{ $openShift->opened_at->format('H:i') }}
-                                </a>
-                            @else
-                                <a href="{{ route('shifts.index') }}" class="badge bg-gradient-{{ $requireShift ? 'danger' : 'secondary' }} text-white">
-                                    <i class="fas fa-user-clock me-1"></i>Belum buka shift{{ $requireShift ? ' (wajib)' : '' }}
-                                </a>
-                            @endif
+                            {{-- Filled by renderShift() --}}
+                            <a class="badge bg-gradient-info text-white d-none" id="shiftBadge">
+                                <i class="fas fa-user-clock me-1" aria-hidden="true"></i><span id="shiftText"></span>
+                            </a>
+                            <button type="button" class="badge border-0 bg-gradient-secondary text-white d-none" id="openShiftBadge" data-bs-toggle="collapse"
+                                    data-bs-target="#openShiftCard" aria-controls="openShiftCard" aria-expanded="false">
+                                <i class="fas fa-user-clock me-1" aria-hidden="true"></i>Buka shift
+                            </button>
                             <span class="text-secondary" id="catalogText">Memuat data barang...</span>
                             <button type="button" class="btn btn-link btn-sm text-primary p-0 mb-0 ms-auto" id="syncButton" onclick="manualSync()">
                                 <i class="fas fa-sync-alt me-1"></i>Sinkron
@@ -61,7 +88,7 @@
             </div>
         </div>
 
-        <div class="row">
+        <div @class(['row', 'd-none' => $locked]) id="sellRow">
             <!-- Shopping Cart Section -->
             <div class="col-lg-8">
                 <div class="card">
@@ -132,23 +159,25 @@
                         </div>
 
                         <!-- Payment Method -->
-                        <div class="form-group mb-3">
-                            <label class="form-control-label">Metode Pembayaran</label>
-                            <select class="form-select" id="paymentMethod">
-                                <option value="cash">Tunai</option>
-                                <option value="card">Kartu Debit/Kredit</option>
-                                <option value="transfer">Transfer Bank</option>
-                                <option value="qris">QRIS</option>
-                            </select>
-                        </div>
+                        <fieldset class="mb-3" id="paymentMethods">
+                            <legend class="form-control-label">Metode Pembayaran</legend>
+                            <div class="payment-methods">
+                                @foreach(['cash' => 'Tunai', 'qris' => 'QRIS', 'card' => 'Kartu', 'transfer' => 'Transfer'] as $value => $label)
+                                    <div>
+                                        <input type="radio" class="btn-check" name="paymentMethod" id="payment_{{ $value }}" value="{{ $value }}" autocomplete="off" @checked($loop->first)>
+                                        <label class="btn btn-outline-primary w-100 mb-0 ms-0" for="payment_{{ $value }}">{{ $label }}</label>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </fieldset>
 
                         <!-- Cash Payment Section -->
                         <div id="cashPaymentSection">
                             <div class="form-group mb-3">
-                                <label class="form-control-label d-flex justify-content-between">
-                                    <span>Jumlah Bayar</span>
+                                <div class="d-flex justify-content-between">
+                                    <label class="form-control-label" for="paidAmount">Jumlah Bayar</label>
                                     <button type="button" onclick="setExactAmount()" class="btn btn-link btn-sm p-0 m-0 text-sm">Uang Pas</button>
-                                </label>
+                                </div>
                                 <input type="number" 
                                        class="form-control form-control-lg" 
                                        id="paidAmount" 
@@ -212,6 +241,7 @@
                         <button class="btn btn-outline-secondary w-100" onclick="cancelTransaction()">
                             <i class="fas fa-times me-2"></i>Batalkan Transaksi
                         </button>
+                        <p class="text-xs text-secondary text-center mb-0 mt-3 d-none d-lg-block">Tanpa mouse: tekan Enter di kotak scan yang kosong, ketik uangnya, lalu Enter lagi.</p>
                     </div>
                 </div>
             </div>
@@ -221,6 +251,10 @@
 
 @push('scripts')
 <style>
+    #paymentMethods legend { float: none; font-size: .75rem; font-weight: 700; margin: 0 0 .5rem; padding-left: .25rem; }
+    .payment-methods { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+    #paymentMethods .btn-check:checked + .btn { background: var(--ys-brand); color: #fff; }
+    #paymentMethods .btn-check:focus-visible + .btn { outline: 3px solid var(--ys-brand); outline-offset: 2px; }
     .item-suggestions {
         position: absolute;
         left: 12px;
@@ -691,7 +725,14 @@ function hideSuggestions() {
 // Enter in the input: an exact barcode always wins (scanners type fast and end with Enter),
 // otherwise add the highlighted suggestion, otherwise try it as a barcode on the server.
 // "12*<code or name>" adds 12 at once.
+let lastSubmitAt = 0;
+
 function submitKasirInput(raw) {
+    if (sellingLocked()) {
+        beep(false);
+        showAlert('Buka shift dulu sebelum berjualan', 'warning');
+        return;
+    }
     const parsed = parseQuantityPrefix(raw);
     const value = parsed.rest;
     const qty = parsed.qty;
@@ -828,6 +869,12 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             this.value = '';
             closeSaleDone();
+            if (!value.trim()) {
+                // Some scanners send Enter twice: the second one is not a request to pay
+                if (performance.now() - lastSubmitAt > 400) goToPayment();
+                return;
+            }
+            lastSubmitAt = performance.now();
             submitKasirInput(value);
         }
     });
@@ -851,8 +898,14 @@ document.addEventListener('DOMContentLoaded', function() {
     // (payment amount, method, qty) or a dialog
     document.addEventListener('click', function(e) {
         if (e.target.closest('input, select, textarea, .modal, .swal2-container')) return;
+        if (blockingDialogOpen() && !saleDoneOpen) return; // this click opened a question: Enter must answer it
         barcodeInput.focus();
     });
+
+    // Opening the shift comes first: type the opening cash right away
+    document.getElementById('openShiftCard').addEventListener('shown.bs.collapse', () => document.getElementById('opening_cash').focus());
+    document.getElementById('openShiftForm').addEventListener('submit', submitOpenShift);
+    renderShift();
 
     // Initialize cart display
     updateCart();
@@ -865,7 +918,7 @@ document.addEventListener('DOMContentLoaded', function() {
         indexCatalog(KasirOffline.getCatalog());
         loadCatalog();
         setInterval(loadCatalog, 5 * 60 * 1000);
-        document.addEventListener('kasir-offline:changed', renderStatus);
+        document.addEventListener('kasir-offline:changed', function () { renderStatus(); renderShift(); });
         document.addEventListener('kasir-offline:catalog', function (e) { indexCatalog(e.detail); renderStatus(); });
         renderStatus();
     }
@@ -890,7 +943,7 @@ function setupScannerCapture(barcodeInput) {
     let burst = null; // { chars, held, el, before, last }
     let flushTimer = null;
 
-    const isField = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+    const isField = el => el && (el.tagName === 'INPUT' && el.type !== 'radio' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
 
     // The burst was a fast typist after all (no Enter): give the held-back keys to the field
     function flush() {
@@ -963,6 +1016,63 @@ function setupScannerCapture(barcodeInput) {
     }, true);
 }
 
+// ---------- Shift ----------
+
+function sellingLocked() {
+    const shift = KasirOffline.shift();
+    return shift.required && !shift.open;
+}
+
+let wasLocked = null;
+
+// Show either the "Buka shift" form or the cashier, from the newest known state (not from how the
+// page was rendered: this may be an old offline copy)
+function renderShift() {
+    const shift = KasirOffline.shift();
+    const locked = sellingLocked();
+    const show = (id, on) => document.getElementById(id).classList.toggle('d-none', !on);
+
+    show('scanRow', !locked);
+    show('sellRow', !locked);
+    show('openShiftFirst', locked);
+    show('openShiftCard', !shift.open);
+    if (locked) document.getElementById('openShiftCard').classList.add('show');
+    show('openShiftBadge', !shift.open && !locked);
+
+    show('shiftBadge', shift.open);
+    const badge = document.getElementById('shiftBadge');
+    if (shift.id) badge.href = `/shifts/${shift.id}`;
+    else badge.removeAttribute('href');
+    badge.title = shift.id ? 'Lihat / tutup shift' : 'Shift bisa ditutup setelah terkirim';
+    if (shift.open) {
+        const opened = new Date(shift.opened_at);
+        const today = opened.toDateString() === new Date().toDateString();
+        document.getElementById('shiftText').textContent = 'Shift sejak '
+            + (today ? '' : opened.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' ')
+            + opened.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+            + (shift.pending ? ' (menunggu sinkron)' : '');
+    }
+
+    if (locked !== wasLocked && !blockingDialogOpen()) {
+        document.getElementById(locked ? 'opening_cash' : 'barcodeInput').focus();
+    }
+    wasLocked = locked;
+}
+
+function submitOpenShift(e) {
+    e.preventDefault();
+    const button = document.getElementById('openShiftButton');
+    if (button.disabled) return;
+    const cash = document.getElementById('opening_cash');
+    button.disabled = true;
+    KasirOffline.openShift(parseInt(cash.value, 10) || 0).then(function (result) {
+        button.disabled = false;
+        if (result.success) cash.value = '';
+        showAlert(result.message, result.success ? 'success' : 'error');
+        if (!sellingLocked()) document.getElementById('barcodeInput').focus();
+    });
+}
+
 function loadCatalog() {
     if (!window.KasirOffline || !navigator.onLine) { renderStatus(); return Promise.resolve(); }
     return KasirOffline.refreshCatalog().catch(function () { renderStatus(); });
@@ -997,6 +1107,10 @@ function manualSync() {
     }
     Promise.all([KasirOffline.syncQueue(), loadCatalog()]).then(function () {
         const s = KasirOffline.status();
+        if (s.shiftPending) {
+            showAlert('Shift belum terkirim, akan dicoba lagi otomatis', 'warning');
+            return;
+        }
         showAlert(s.pending === 0 && s.failed.length === 0 ? 'Semua transaksi sudah tersinkron' : `${s.pending} transaksi masih menunggu`, s.pending === 0 ? 'success' : 'warning');
     });
 }
@@ -1023,6 +1137,10 @@ function setupPaymentHandlers() {
     paidInput.addEventListener('keypress', function(e) {
         if (e.key === 'Enter') processPayment();
     });
+    paidInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') document.getElementById('barcodeInput').focus(); // add another item
+    });
+    paidInput.addEventListener('focus', function() { this.select(); }); // typing replaces the old amount
 
     // Discount changes the total: redraw the cart totals
     ['discountInput', 'discountType'].forEach(function (id) {
@@ -1031,14 +1149,31 @@ function setupPaymentHandlers() {
     });
 
     // Card / QRIS / Transfer: hide cash inputs and treat the payment as exact
-    document.getElementById('paymentMethod').addEventListener('change', function() {
-        const isCash = this.value === 'cash';
-        document.getElementById('cashPaymentSection').style.display = isCash ? '' : 'none';
-        document.getElementById('nonCashPaymentSection').style.display = isCash ? 'none' : '';
-        if (!isCash) setExactAmount();
+    const methods = document.getElementById('paymentMethods');
+    methods.addEventListener('change', showPaymentMethod);
+    // Clicked with the mouse: go on with the payment. (Not with the arrow keys, which step through the methods.)
+    methods.addEventListener('click', function(e) {
+        if (e.target.closest('label')) setTimeout(goToPayment);
     });
 
     calculateChange();
+}
+
+function paymentMethod() {
+    return document.querySelector('input[name="paymentMethod"]:checked').value;
+}
+
+function showPaymentMethod() {
+    const isCash = paymentMethod() === 'cash';
+    document.getElementById('cashPaymentSection').style.display = isCash ? '' : 'none';
+    document.getElementById('nonCashPaymentSection').style.display = isCash ? 'none' : '';
+}
+
+// Put the cursor where the payment continues: the amount for cash, otherwise the button
+function goToPayment() {
+    if (sellingLocked()) return;
+    const empty = !Object.keys(cart).length;
+    document.getElementById(empty ? 'barcodeInput' : (paymentMethod() === 'cash' ? 'paidAmount' : 'processPaymentBtn')).focus();
 }
 
 // Set quick amount (called by HTML onclick)
@@ -1067,10 +1202,15 @@ function calculateChange() {
 }
 
 // Process payment
+const LARGE_CHANGE = 500000;
+
 function processPayment() {
+    if (sellingLocked()) {
+        showAlert('Buka shift dulu sebelum berjualan', 'error');
+        return;
+    }
     const totals = cartTotals();
-    const methodSelect = document.getElementById('paymentMethod');
-    const isCash = methodSelect.value === 'cash';
+    const isCash = paymentMethod() === 'cash';
     // Non-cash payments are always for the exact amount (cart may have changed after selecting the method)
     const paid = isCash ? (parseInt(document.getElementById('paidAmount').value) || 0) : totals.total;
 
@@ -1095,22 +1235,30 @@ function processPayment() {
         return;
     }
 
+    // Cash needs no second confirmation: the total and the change are already on screen.
+    // Non-cash asks, because the money must have arrived first; so does a change this large, which
+    // is usually a typing mistake in Jumlah Bayar.
+    if (isCash && paid - totals.total <= LARGE_CHANGE) {
+        processPaymentTransaction(totals, paid);
+        return;
+    }
+
     const customer = document.getElementById('customerName').value.trim();
     Swal.fire({
-        title: 'Konfirmasi Pembayaran',
+        title: isCash ? 'Kembalian besar, sudah benar?' : 'Uangnya sudah diterima?',
         html: `
             <div class="text-start">
                 ${customer ? `<p><strong>Pelanggan:</strong> ${escapeHtml(customer)}</p>` : ''}
                 <p><strong>Subtotal:</strong> ${formatRp(totals.subtotal)}</p>
                 ${totals.discount > 0 ? `<p><strong>Diskon:</strong> - ${formatRp(totals.discount)}</p>` : ''}
                 <p><strong>Total Belanja:</strong> ${formatRp(totals.total)}</p>
-                <p><strong>Jumlah Bayar:</strong> ${formatRp(paid)} (${escapeHtml(methodSelect.options[methodSelect.selectedIndex].text)})</p>
+                <p><strong>Jumlah Bayar:</strong> ${formatRp(paid)} (${PAYMENT_LABELS[paymentMethod()]})</p>
                 <p><strong>Kembalian:</strong> ${formatRp(paid - totals.total)}</p>
             </div>
         `,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: 'Proses Pembayaran',
+        confirmButtonText: isCash ? 'Ya, Proses' : 'Sudah, Proses',
         cancelButtonText: 'Batal',
         reverseButtons: true
     }).then((result) => {
@@ -1136,6 +1284,16 @@ function autoPrintEnabled() {
     return settingOn('auto_print_receipt', '1');
 }
 
+// Printing moves the focus into the hidden frame. Take it back, or the next scan and Enter are lost there.
+function printFrame(frame) {
+    const before = document.activeElement;
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+    window.focus();
+    if (before && before !== frame && document.contains(before)) before.focus();
+    else frame.blur();
+}
+
 // Print the server receipt from a hidden frame, so the cashier stays on this page.
 // embed=1 stops the receipt page printing itself; this page decides when to print.
 function printReceiptFrame(transactionId) {
@@ -1148,7 +1306,7 @@ function printReceiptFrame(transactionId) {
         document.body.appendChild(frame);
     }
     const print = function () {
-        try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+        try { printFrame(frame); }
         catch (e) { window.open(`/kasir/receipt/${transactionId}`, '_blank'); }
         // Not while the "sale done" dialog is open: its buttons must keep the focus (Enter = Transaksi Baru)
         if (!blockingDialogOpen()) document.getElementById('barcodeInput').focus();
@@ -1209,9 +1367,8 @@ function resetSaleForm() {
     document.getElementById('customerName').value = '';
     document.getElementById('paidAmount').value = '0';
     // Back to cash, or the next sale would be recorded with this customer's method
-    const method = document.getElementById('paymentMethod');
-    method.value = 'cash';
-    method.dispatchEvent(new Event('change')); // shows the cash fields again
+    document.getElementById('payment_cash').checked = true;
+    showPaymentMethod();
     updateCart();
 }
 
@@ -1240,7 +1397,6 @@ function processPaymentTransaction(totals, paid) {
         items.push({ id: item.id, name: item.name, price: item.price, quantity: item.quantity, barcode: item.scanned || '' });
     }
 
-    const paymentMethodSelect = document.getElementById('paymentMethod');
     const now = new Date();
     const sale = {
         client_uuid: KasirOffline.uuid(),
@@ -1252,7 +1408,7 @@ function processPaymentTransaction(totals, paid) {
         total_amount: totals.total,
         paid_amount: paid,
         change_amount: paid - totals.total,
-        payment_method: (paymentMethodSelect && paymentMethodSelect.value) ? paymentMethodSelect.value : 'cash',
+        payment_method: paymentMethod(),
         customer_name: document.getElementById('customerName').value.trim(),
         cashier_name: cashierName,
     };
@@ -1262,7 +1418,9 @@ function processPaymentTransaction(totals, paid) {
         return;
     }
 
-    KasirOffline.postSale(sale)
+    // A shift opened offline goes first, or the server would refuse this sale
+    KasirOffline.sendShift()
+        .then(() => KasirOffline.postSale(sale))
         .then(function (res) {
             if (res.status === 419 || res.status === 401 || res.redirected) {
                 return saveOfflineSale(sale, 'Sesi login berakhir, login ulang agar transaksi terkirim');
@@ -1280,6 +1438,7 @@ function processPaymentTransaction(totals, paid) {
                     // The server checked the sale and refused it (stock, price...): nothing to retry
                     resetPaymentButton();
                     showAlert(data.message || 'Gagal memproses transaksi', 'error');
+                    loadCatalog(); // e.g. the shift was closed on another device
                 }
             });
         })
@@ -1373,7 +1532,7 @@ function printOfflineReceipt(sale) {
     doc.open();
     doc.write(html);
     doc.close();
-    setTimeout(function () { frame.contentWindow.focus(); frame.contentWindow.print(); }, 300);
+    setTimeout(function () { printFrame(frame); }, 300);
 }
 
 // Cancel transaction

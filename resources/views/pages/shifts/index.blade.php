@@ -50,7 +50,7 @@
                         <h6 class="mb-2">Cara kerja shift</h6>
                         <ol class="text-sm text-secondary mb-0 ps-3">
                             <li>Saat mulai bertugas, hitung uang di laci lalu <strong>Buka Shift</strong> dengan jumlah itu sebagai modal awal.</li>
-                            <li>Semua transaksi Anda selama shift terbuka masuk ke shift ini.</li>
+                            <li>Semua transaksi Anda selama shift terbuka masuk ke shift ini. Internet mati? Shift tetap bisa dibuka di halaman Kasir.</li>
                             <li>Saat selesai, hitung lagi uang tunai di laci lalu <strong>Tutup Shift</strong>. Sistem membandingkannya dengan modal awal + penjualan tunai dan menampilkan selisihnya.</li>
                         </ol>
                     </div>

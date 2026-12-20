@@ -11,9 +11,9 @@
                 <div class="card">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Import Items from Excel</h6>
+                            <h6>Import Barang dari Excel</h6>
                             <a href="{{ route('items.index') }}" class="btn btn-secondary btn-sm">
-                                <i class="fas fa-arrow-left"></i> Back to Items
+                                <i class="fas fa-arrow-left"></i> Kembali
                             </a>
                         </div>
                     </div>
@@ -22,17 +22,17 @@
                         <div class="row mb-4">
                             <div class="col-12">
                                 <div class="alert alert-info">
-                                    <h6 class="text-info font-weight-bolder">Import Instructions:</h6>
-                                    <p class="mb-2">Please ensure your Excel file has the following columns in order:</p>
+                                    <h6 class="text-info font-weight-bolder">Cara mengisi file</h6>
+                                    <p class="mb-2">Pastikan urutan kolom di file Excel seperti ini:</p>
                                     <ol class="mb-2">
-                                        <li><strong>Kategori Produk</strong> - Product Category Name</li>
-                                        <li><strong>Nama Produk</strong> - Product Name (Required)</li>
-                                        <li><strong>Nama Varian</strong> - Variant Name (Optional)</li>
-                                        <li><strong>Harga Jual</strong> - Selling Price (Required) - Harga yang akan dijual ke customer. Format: 15.000, 1.500.000, 15000, 1500000</li>
-                                        <li><strong>SKU Master</strong> - SKU Code (Optional - will auto-generate if empty)</li>
+                                        <li><strong>Kategori Produk</strong></li>
+                                        <li><strong>Nama Produk</strong> (wajib)</li>
+                                        <li><strong>Nama Varian</strong> (opsional)</li>
+                                        <li><strong>Harga Jual</strong> (wajib), misalnya 15.000 atau 15000</li>
+                                        <li><strong>SKU Master</strong> (opsional, dibuat otomatis kalau kosong)</li>
                                     </ol>
                                     <p class="mb-2">
-                                        <strong>Note:</strong> Harga beli (purchase price) akan otomatis diset ke nilai default yang Anda tentukan untuk semua produk yang diimport.
+                                        <strong>Catatan:</strong> Harga beli semua barang di file mengikuti angka yang Anda isi di bawah.
                                     </p>
                                     <p class="mb-2">
                                         <strong>Format Harga:</strong> Sistem mendukung format Indonesia (15.000, 1.500.000) dan format internasional (15000, 1500000). Gunakan titik (.) sebagai pemisah ribuan.
@@ -41,10 +41,10 @@
                                         <strong>Import ulang:</strong> Barang dengan SKU dan nama yang sama tidak dibuat dua kali, hanya harga jualnya yang mengikuti file. Stok dan harga beli tidak berubah.
                                     </p>
                                     <p class="mb-0">
-                                        <strong>Supported formats:</strong> .xlsx, .csv (Maximum file size: 10MB). File .xls: Save As .xlsx dulu di Excel<br>
-                                        <strong>Note:</strong> First row should contain headers and will be skipped during import.<br>
+                                        <strong>Format:</strong> .xlsx, .csv (maksimal 10MB). File .xls: Save As .xlsx dulu di Excel<br>
+                                        <strong>Catatan:</strong> Baris pertama dianggap judul kolom dan dilewati.<br>
                                         <a href="{{ asset('sample_import.csv') }}" download class="btn btn-outline-info btn-sm mt-2">
-                                            <i class="fas fa-download"></i> Download Sample CSV
+                                            <i class="fas fa-download"></i> Unduh contoh CSV
                                         </a>
                                     </p>
                                 </div>
@@ -106,7 +106,7 @@
                                 <form action="{{ route('items.import') }}" method="POST" enctype="multipart/form-data">
                                     @csrf
                                     <div class="mb-3">
-                                        <label for="excel_file" class="form-label">Select Excel File</label>
+                                        <label for="excel_file" class="form-label">Pilih File Excel</label>
                                         <input type="file" 
                                                class="form-control @error('excel_file') is-invalid @enderror" 
                                                id="excel_file" 
@@ -124,7 +124,7 @@
                                     </div>
 
                                     <div class="mb-3">
-                                        <label for="default_purchase_price" class="form-label">Default Harga Beli (Purchase Price)</label>
+                                        <label for="default_purchase_price" class="form-label">Harga beli untuk semua barang di file</label>
                                         <input type="number" 
                                                class="form-control @error('default_purchase_price') is-invalid @enderror" 
                                                id="default_purchase_price" 
@@ -146,10 +146,10 @@
                                     <div class="row">
                                         <div class="col-12">
                                             <button type="submit" class="btn btn-primary" id="importBtn">
-                                                <i class="fas fa-upload"></i> Import Items
+                                                <i class="fas fa-upload"></i> Import Barang
                                             </button>
                                             <a href="{{ route('items.index') }}" class="btn btn-secondary ms-2">
-                                                <i class="fas fa-times"></i> Cancel
+                                                <i class="fas fa-times"></i> Batal
                                             </a>
                                         </div>
                                     </div>

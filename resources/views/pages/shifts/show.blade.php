@@ -162,7 +162,7 @@
                         </div>
                         <div class="card-body p-3">
                             <form method="POST" action="{{ route('shifts.close', $shift) }}"
-                                  onsubmit="return confirmButtonSubmit(this.querySelector('button[type=submit]'), 'Tutup shift ini? Angka rekap akan dikunci.', 'Tutup Shift')">
+                                  onsubmit="return salesSent() && confirmButtonSubmit(this.querySelector('button[type=submit]'), 'Tutup shift ini? Angka rekap akan dikunci.', 'Tutup Shift')">
                                 @csrf
                                 <div class="mb-3">
                                     <label for="counted_cash" class="form-label">Uang tunai di laci (Rp)</label>
@@ -259,6 +259,24 @@
     }
     input.addEventListener('input', update);
     update();
+
+    // Sales still waiting in this browser belong in the count: send them first, then show the new figures
+    const own = {{ $shift->user_id === auth()->id() ? 'true' : 'false' }};
+    const waiting = function () {
+        const s = KasirOffline.status();
+        return own && (s.pending > 0 || s.shiftPending);
+    };
+    let hadWaiting = waiting();
+    document.addEventListener('kasir-offline:changed', function () {
+        if (hadWaiting && !waiting()) location.reload();
+        hadWaiting = waiting();
+    });
+    window.salesSent = function () {
+        if (!waiting()) return true;
+        KasirOffline.syncQueue();
+        Swal.fire('Masih ada transaksi offline', 'Transaksi di perangkat ini sedang dikirim. Tunggu sampai terkirim, lalu tutup shift dengan angka yang baru.', 'info');
+        return false;
+    };
 })();
 </script>
 @endpush

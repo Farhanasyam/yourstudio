@@ -82,7 +82,7 @@ class SupplierController extends Controller
 
         Supplier::create($request->all());
 
-        return redirect()->route('suppliers.index')->with('success', 'Supplier created successfully.');
+        return redirect()->route('suppliers.index')->with('success', 'Supplier berhasil ditambahkan.');
     }
 
     /**
@@ -119,7 +119,7 @@ class SupplierController extends Controller
 
         $supplier->update($request->all());
 
-        return redirect()->route('suppliers.index')->with('success', 'Supplier updated successfully.');
+        return redirect()->route('suppliers.index')->with('success', 'Supplier berhasil diperbarui.');
     }
 
     /**
@@ -129,16 +129,16 @@ class SupplierController extends Controller
     {
         // Check if supplier has related items
         if ($supplier->items()->count() > 0) {
-            return redirect()->route('suppliers.index')->with('error', 'Cannot delete supplier. It has associated items.');
+            return redirect()->route('suppliers.index')->with('error', 'Supplier masih dipakai barang, jadi tidak bisa dihapus.');
         }
 
         // stock_ins.supplier_id cascades, so deleting would wipe the stock-in history
         if (\App\Models\StockIn::where('supplier_id', $supplier->id)->exists()) {
-            return redirect()->route('suppliers.index')->with('error', 'Cannot delete supplier. It has stock in history.');
+            return redirect()->route('suppliers.index')->with('error', 'Supplier punya riwayat stok masuk, jadi tidak bisa dihapus.');
         }
 
         $supplier->delete();
 
-        return redirect()->route('suppliers.index')->with('success', 'Supplier deleted successfully.');
+        return redirect()->route('suppliers.index')->with('success', 'Supplier berhasil dihapus.');
     }
 }

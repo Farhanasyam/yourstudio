@@ -1,6 +1,9 @@
 @extends('layouts.app', ['class' => 'g-sidenav-show bg-gray-100'])
 
 @section('content')
+    @php
+        $groupNames = ['store' => 'Toko', 'receipt' => 'Struk', 'kasir' => 'Kasir', 'inventory' => 'Stok', 'printer' => 'Printer', 'notification' => 'Notifikasi'];
+    @endphp
     @include('layouts.navbars.auth.topnav', ['title' => 'Pengaturan Sistem'])
     <div class="container-fluid py-4">
         <div class="row">
@@ -34,7 +37,7 @@
                                                               ($group === 'printer' ? 'print' : 
                                                               ($group === 'notification' ? 'bell' :
                                                               ($group === 'kasir' ? 'cash-register' : 'cog'))))) }} me-2"></i>
-                                            {{ ucfirst($group) }}
+                                            {{ $groupNames[$group] ?? ucfirst($group) }}
                                         </button>
                                         @endforeach
                                     </div>
@@ -50,7 +53,7 @@
                                             
                                             <div class="card shadow-none border">
                                                 <div class="card-body">
-                                                    <h6 class="mb-3">{{ ucfirst($group) }} Settings</h6>
+                                                    <h6 class="mb-3">{{ $groupNames[$group] ?? ucfirst($group) }}</h6>
                                                     
                                                     @foreach($groupSettings as $setting)
                                                     <div class="form-group mb-4">

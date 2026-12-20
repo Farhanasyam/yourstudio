@@ -1,7 +1,7 @@
 @extends('layouts.app', ['class' => 'g-sidenav-show bg-gray-100'])
 
 @section('content')
-    @include('layouts.navbars.auth.topnav', ['title' => 'Kartu Stok'])
+    @include('layouts.navbars.auth.topnav', ['title' => 'Riwayat Stok'])
     <div id="alert">
         @include('components.alert')
     </div>
@@ -22,6 +22,9 @@
                     placeholder="Cari nama barang, SKU, kode referensi, atau catatan..."
                     :filters="$filters"
                     :showFilters="true" />
+
+                <p class="text-sm mb-3">Riwayat ini untuk stok Offline (Toko). Stok lainnya ada di
+                    <a href="{{ route('stock-locations.movements', $item ? ['item_id' => $item->id] : []) }}">Riwayat Gudang & Online</a>.</p>
 
                 @if($item)
                     <div class="card mb-4">
@@ -61,7 +64,7 @@
                                 <span class="text-xs text-secondary">
                                     Masuk <span class="text-success font-weight-bold">+{{ number_format($totals->total_in) }}</span> ·
                                     Keluar <span class="text-danger font-weight-bold">-{{ number_format($totals->total_out) }}</span>
-                                    · pilih satu barang di Filters untuk melihat kartunya
+                                    · pilih satu barang di Filter untuk melihat kartunya
                                 </span>
                             @endunless
                         </div>

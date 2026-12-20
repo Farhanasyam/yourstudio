@@ -6,6 +6,8 @@
  *   client_uuid, so the server never records the same sale twice, however often it is retried.
  * - The item catalog (names, prices, barcodes, stock) is kept here too, so scanning works
  *   instantly and without a connection.
+ * - A shift can be opened without a connection. It is sent before the queued sales, so the server
+ *   can put each sale in the shift that was open when it happened.
  *
  * Loaded on every page, so queued sales also sync while the cashier is on another page.
  */
@@ -18,6 +20,8 @@
 
     var QUEUE_KEY = 'kasir_queue_' + userId;
     var CATALOG_KEY = 'kasir_catalog_' + userId;
+    var SHIFT_KEY = 'kasir_shift_' + userId;               // newest shift state from the server
+    var SHIFT_PENDING_KEY = 'kasir_shift_pending_' + userId; // shift opened here, not sent yet
     var SYNC_INTERVAL_MS = 30000;
     var REQUEST_TIMEOUT_MS = 10000;
 
@@ -73,6 +77,7 @@
             syncing: syncing,
             pending: queue.filter(function (s) { return !s.failed; }).length,
             failed: queue.filter(function (s) { return s.failed; }),
+            shiftPending: !!getPendingShift(),
             catalogAt: (read(CATALOG_KEY, null) || {}).generated_at || null,
         };
     }
@@ -102,8 +107,8 @@
         return fetch(url, opts).finally(function () { if (timer) clearTimeout(timer); });
     }
 
-    function postSale(payload) {
-        return fetchWithTimeout('/kasir/transaction', {
+    function postJson(url, payload) {
+        return fetchWithTimeout(url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -114,6 +119,101 @@
             body: JSON.stringify(payload),
         });
     }
+
+    function postSale(payload) {
+        return postJson('/kasir/transaction', payload);
+    }
+
+    // ---------- shift ----------
+    // Server states carry the time they were made (`at`) and the newest wins: the offline copy of the
+    // Kasir page may still show a shift that has been closed since.
+    var pageShift = null;
+    try {
+        pageShift = JSON.parse((document.querySelector('meta[name="cash-shift"]') || {}).content || 'null');
+    } catch (e) { /* page saved before this existed */ }
+    var shiftState = read(SHIFT_KEY, null);
+    noteShift(pageShift);
+
+    function noteShift(state) {
+        if (!state || (shiftState && shiftState.at > state.at)) return;
+        shiftState = state;
+        write(SHIFT_KEY, state);
+        emit();
+    }
+
+    function getPendingShift() {
+        return read(SHIFT_PENDING_KEY, null);
+    }
+
+    function removePendingShift(clientUuid) {
+        var pending = getPendingShift();
+        if (!pending || pending.client_uuid !== clientUuid) return;
+        try { localStorage.removeItem(SHIFT_PENDING_KEY); } catch (e) { /* nothing to remove */ }
+        emit();
+    }
+
+    // { required, open, pending, id, opened_at }
+    function shift() {
+        var pending = getPendingShift();
+        var state = shiftState || { required: false, id: null, opened_at: null };
+        return {
+            required: !!state.required,
+            open: !!(pending || state.id),
+            pending: !!pending,
+            id: pending ? null : state.id,
+            opened_at: pending ? pending.opened_at : state.opened_at,
+        };
+    }
+
+    // Resolves to the server's answer { success, message }; rejects when it must be tried again later
+    function postShift(payload, retried) {
+        return postJson('/shifts', payload).then(function (res) {
+            if (res.status === 419 && !retried) {
+                return refreshCatalog().then(function () { return postShift(payload, true); });
+            }
+            if (res.redirected || (res.status !== 409 && res.status !== 422 && !res.ok)) {
+                throw new Error('HTTP ' + res.status);
+            }
+            return res.json().then(function (data) {
+                noteShift(data.shift);
+                return data;
+            });
+        });
+    }
+
+    // Resolves to { success, message, offline }
+    function openShift(openingCash) {
+        var payload = { client_uuid: uuid(), opening_cash: openingCash, opened_at: new Date().toISOString() };
+
+        function keep() {
+            if (!write(SHIFT_PENDING_KEY, Object.assign({ offline: true }, payload))) {
+                return { success: false, message: 'Shift gagal disimpan: penyimpanan browser penuh atau diblokir.' };
+            }
+            emit();
+            return { success: true, offline: true, message: 'Shift dibuka offline, dikirim otomatis saat internet kembali.' };
+        }
+
+        // Same client_uuid, so a shift that did reach the server is not opened twice
+        return navigator.onLine ? postShift(payload).catch(keep) : Promise.resolve(keep());
+    }
+
+    // Send the shift opened offline, if any. Rejects when the server can't be reached.
+    function sendShift() {
+        var pending = getPendingShift();
+        if (!pending) return Promise.resolve();
+        return postShift(pending).then(function (data) {
+            // Refused: sending it again won't help. Its sales are still accepted and an admin is told.
+            if (!data.success) console.warn('Shift offline ditolak:', data.message);
+            removePendingShift(pending.client_uuid);
+        });
+    }
+
+    // Another tab opened a shift or got a newer state
+    window.addEventListener('storage', function (e) {
+        if (e.key !== SHIFT_KEY && e.key !== SHIFT_PENDING_KEY) return;
+        shiftState = read(SHIFT_KEY, shiftState);
+        emit();
+    });
 
     // ---------- catalog ----------
     function getCatalog() {
@@ -129,6 +229,7 @@
             .then(function (data) {
                 if (data.csrf_token) csrfToken = data.csrf_token;
                 write(CATALOG_KEY, data);
+                noteShift(data.shift);
                 emit();
                 document.dispatchEvent(new CustomEvent('kasir-offline:catalog', { detail: data }));
                 return data;
@@ -151,7 +252,7 @@
     function syncQueue() {
         if (syncing || !navigator.onLine) return Promise.resolve(status());
         var pending = getQueue().filter(function (s) { return !s.failed; });
-        if (!pending.length) return Promise.resolve(status());
+        if (!pending.length && !getPendingShift()) return Promise.resolve(status());
 
         syncing = true;
         emit();
@@ -190,7 +291,7 @@
             });
         }
 
-        return sendNext(0)
+        return sendShift().then(function () { return sendNext(0); })
             .catch(function (e) {
                 console.warn('Sinkron transaksi offline tertunda:', e.message);
                 document.dispatchEvent(new CustomEvent('kasir-offline:error', { detail: e.message }));
@@ -225,10 +326,10 @@
         var action = form.getAttribute('action') || '';
         if (!/\/logout$/.test(action)) return;
         var pendingCount = getQueue().length;
-        if (!pendingCount) return;
+        if (!pendingCount && !getPendingShift()) return;
         e.preventDefault();
-        var text = pendingCount + ' transaksi offline belum terkirim ke server. Jangan hapus data browser ini: '
-            + 'transaksi akan dikirim otomatis saat Anda login lagi di browser ini.';
+        var text = (pendingCount ? pendingCount + ' transaksi offline' : 'Shift yang dibuka offline') + ' belum terkirim ke server. Jangan hapus data browser ini: '
+            + 'datanya akan dikirim otomatis saat Anda login lagi di browser ini.';
         // SweetAlert comes from a CDN; when offline and not cached, fall back to the browser dialog
         if (!window.Swal) {
             if (window.confirm(text + '\n\nTetap logout?')) form.submit();
@@ -258,6 +359,9 @@
         refreshCatalog: refreshCatalog,
         adjustCatalogStock: adjustCatalogStock,
         postSale: postSale,
+        shift: shift,
+        openShift: openShift,
+        sendShift: sendShift,
         uuid: uuid,
         offlineCode: offlineCode,
     };

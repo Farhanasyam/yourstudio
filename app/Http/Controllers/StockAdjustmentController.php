@@ -44,72 +44,6 @@ class StockAdjustmentController extends Controller
         return view('pages.stock-adjustments.index', compact('stockAdjustments'));
     }
 
-    public function create()
-    {
-        $items = Item::where('is_active', true)->orderBy('name')->get();
-        return view('pages.stock-adjustments.create', compact('items'));
-    }
-
-    public function store(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'item_id' => 'required|exists:items,id',
-            'type' => 'required|in:increase,decrease',
-            'quantity' => 'required|integer|min:1',
-            'reason' => 'required|in:' . implode(',', array_keys(StockAdjustment::REASONS)),
-            'notes' => 'nullable|string',
-            'adjustment_date' => 'required|date',
-        ]);
-
-        if ($validator->fails()) {
-            return redirect()->back()->withErrors($validator)->withInput();
-        }
-
-        try {
-            DB::beginTransaction();
-
-            // Row locked: a sale at the same moment must not be overwritten by the save below
-            $item = Item::lockForUpdate()->find($request->item_id);
-            $stockBefore = $item->stock_quantity;
-
-            // Calculate new stock
-            if ($request->type === 'increase') {
-                $stockAfter = $stockBefore + $request->quantity;
-            } else {
-                $stockAfter = $stockBefore - $request->quantity;
-                
-                // Check if decrease would result in negative stock
-                if ($stockAfter < 0) {
-                    DB::rollBack();
-                    return redirect()->back()->with('error', 'Insufficient stock. Current stock: ' . $stockBefore)->withInput();
-                }
-            }
-
-            // Create stock adjustment record
-            $stockAdjustment = StockAdjustment::create([
-                'item_id' => $request->item_id,
-                'user_id' => Auth::id(),
-                'type' => $request->type,
-                'quantity' => $request->quantity,
-                'stock_before' => $stockBefore,
-                'stock_after' => $stockAfter,
-                'reason' => $request->reason,
-                'notes' => $request->notes,
-                'adjustment_date' => $request->adjustment_date,
-            ]);
-
-            // Update item stock
-            $item->stock_quantity = $stockAfter;
-            $item->stockMovementAs('adjustment', $stockAdjustment, $stockAdjustment->reason_label)->save();
-
-            DB::commit();
-            return redirect()->route('stock-adjustments.index')->with('success', 'Stock Adjustment created successfully.');
-        } catch (\Exception $e) {
-            DB::rollback();
-            return redirect()->back()->with('error', 'Failed to create Stock Adjustment: ' . $e->getMessage())->withInput();
-        }
-    }
-
     public function show(StockAdjustment $stockAdjustment)
     {
         $stockAdjustment->load(['item', 'user']);
@@ -169,7 +103,7 @@ class StockAdjustmentController extends Controller
                 // Stock that was already minus may still be raised by making the decrease smaller
                 if ($stockAfter < 0 && $stockAfter < $newItem->getOriginal('stock_quantity')) {
                     DB::rollBack();
-                    return redirect()->back()->with('error', 'Insufficient stock. Current stock: ' . $stockBefore)->withInput();
+                    return redirect()->back()->with('error', 'Stok tidak cukup. Stok saat ini: ' . $stockBefore)->withInput();
                 }
             }
 
@@ -194,10 +128,10 @@ class StockAdjustmentController extends Controller
             $newItem->stockMovementAs('adjustment_edit', $stockAdjustment, $stockAdjustment->reason_label)->save();
 
             DB::commit();
-            return redirect()->route('stock-adjustments.index')->with('success', 'Stock Adjustment updated successfully.');
+            return redirect()->route('stock-adjustments.index')->with('success', 'Penyesuaian stok berhasil diperbarui.');
         } catch (\Exception $e) {
             DB::rollback();
-            return redirect()->back()->with('error', 'Failed to update Stock Adjustment: ' . $e->getMessage())->withInput();
+            return redirect()->back()->with('error', 'Gagal memperbarui penyesuaian stok: ' . $e->getMessage())->withInput();
         }
     }
 
@@ -226,10 +160,10 @@ class StockAdjustmentController extends Controller
             StockMovement::detachReference(StockAdjustment::class, [$stockAdjustment->id]);
 
             DB::commit();
-            return redirect()->route('stock-adjustments.index')->with('success', 'Stock Adjustment deleted successfully.');
+            return redirect()->route('stock-adjustments.index')->with('success', 'Penyesuaian stok berhasil dihapus.');
         } catch (\Exception $e) {
             DB::rollback();
-            return redirect()->route('stock-adjustments.index')->with('error', 'Failed to delete Stock Adjustment: ' . $e->getMessage());
+            return redirect()->route('stock-adjustments.index')->with('error', 'Gagal menghapus penyesuaian stok: ' . $e->getMessage());
         }
     }
 }

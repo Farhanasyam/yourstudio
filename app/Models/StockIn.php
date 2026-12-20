@@ -13,6 +13,7 @@ class StockIn extends Model
     protected $fillable = [
         'transaction_code',
         'supplier_id',
+        'location',
         'user_id',
         'transaction_date',
         'total_amount',

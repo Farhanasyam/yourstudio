@@ -3,17 +3,17 @@
         <thead>
             <tr>
                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                    Item</th>
+                    Barang</th>
                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">
-                    Category</th>
+                    Kategori</th>
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                    Stock</th>
+                    Stok</th>
                 @if(auth()->user()->canViewCost())
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                    Purchase Price</th>
+                    Harga Beli</th>
                 @endif
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                    Selling Price</th>
+                    Harga Jual</th>
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
                     Status</th>
                 <th class="text-secondary opacity-7"></th>
@@ -34,7 +34,7 @@
                         </div>
                     </td>
                     <td>
-                        <p class="text-xs font-weight-bold mb-0">{{ $item->category->name ?? 'N/A' }}</p>
+                        <p class="text-xs font-weight-bold mb-0">{{ $item->category->name ?? '-' }}</p>
                     </td>
                     <td class="align-middle text-center text-sm">
                         @if($item->stock_quantity <= $item->minimum_stock)
@@ -55,14 +55,14 @@
                     </td>
                     <td class="align-middle text-center text-sm">
                         @if($item->is_active)
-                            <span class="badge badge-sm bg-gradient-success">Active</span>
+                            <span class="badge badge-sm bg-gradient-success">Aktif</span>
                         @else
-                            <span class="badge badge-sm bg-gradient-secondary">Inactive</span>
+                            <span class="badge badge-sm bg-gradient-secondary">Nonaktif</span>
                         @endif
                     </td>
                     <td class="align-middle">
                         <div class="d-flex align-items-center gap-1">
-                            <a href="{{ route('items.show', $item) }}" class="btn btn-link text-info p-1 mb-0" title="View">
+                            <a href="{{ route('items.show', $item) }}" class="btn btn-link text-info p-1 mb-0" title="Lihat">
                                 <i class="fas fa-eye text-sm"></i>
                             </a>
                             <a href="{{ route('items.edit', $item) }}" class="btn btn-link text-secondary p-1 mb-0" title="Edit">
@@ -71,7 +71,7 @@
                             <form id="delete-item-{{ $item->id }}" action="{{ route('items.destroy', $item) }}" method="POST" class="d-inline">
                                 @csrf
                                 @method('DELETE')
-                                <button type="button" class="btn btn-link text-danger p-1 mb-0" title="Delete" onclick="deleteConfirmation('delete-item-{{ $item->id }}')">
+                                <button type="button" class="btn btn-link text-danger p-1 mb-0" title="Hapus" onclick="deleteConfirmation('delete-item-{{ $item->id }}')">
                                     <i class="fas fa-trash text-sm"></i>
                                 </button>
                             </form>
@@ -83,13 +83,13 @@
                     <td colspan="{{ auth()->user()->canViewCost() ? 7 : 6 }}" class="text-center py-4">
                         <div class="d-flex flex-column align-items-center">
                             <i class="ni ni-box-2 text-secondary opacity-10" style="font-size: 3rem;"></i>
-                            <p class="text-secondary mt-2 mb-1">No items found</p>
+                            <p class="text-secondary mt-2 mb-1">Barang tidak ditemukan</p>
                             @php $hasFilters = request()->hasAny(['category_id', 'supplier_id', 'stock_status', 'is_active', 'price_min', 'price_max']) && array_filter(request()->only(['category_id', 'supplier_id', 'stock_status', 'is_active', 'price_min', 'price_max'])); @endphp
                             @if($hasFilters)
-                                <p class="text-xs text-muted mb-2">Tidak ada item yang cocok dengan filter. Coba ubah <strong>Status: All Status</strong> atau klik <strong>Clear All</strong>.</p>
+                                <p class="text-xs text-muted mb-2">Tidak ada barang yang cocok dengan pencarian atau filter. Klik <strong>Reset</strong> untuk melihat semuanya.</p>
                             @elseif(!request('search'))
                                 <a href="{{ route('items.create') }}" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-plus"></i> Create First Item
+                                    <i class="fas fa-plus"></i> Tambah Barang Pertama
                                 </a>
                             @endif
                         </div>

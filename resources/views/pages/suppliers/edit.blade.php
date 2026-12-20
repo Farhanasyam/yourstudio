@@ -13,7 +13,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <h6>Edit Supplier</h6>
                             <a href="{{ route('suppliers.index') }}" class="btn btn-secondary btn-sm">
-                                <i class="fas fa-arrow-left"></i> Back to Suppliers
+                                <i class="fas fa-arrow-left"></i> Kembali
                             </a>
                         </div>
                     </div>
@@ -24,13 +24,13 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="name" class="form-control-label">Supplier Name</label>
+                                        <label for="name" class="form-control-label">Nama supplier</label>
                                         <input class="form-control @error('name') is-invalid @enderror" 
                                                type="text" 
                                                id="name" 
                                                name="name" 
                                                value="{{ old('name', $supplier->name) }}" 
-                                               placeholder="Enter supplier name"
+                                               placeholder="Nama toko atau perusahaan"
                                                required>
                                         @error('name')
                                             <div class="invalid-feedback">{{ $message }}</div>
@@ -45,7 +45,7 @@
                                                id="email" 
                                                name="email" 
                                                value="{{ old('email', $supplier->email) }}" 
-                                               placeholder="Enter email address">
+                                               placeholder="Opsional">
                                         @error('email')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
@@ -55,13 +55,13 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="phone" class="form-control-label">Phone</label>
+                                        <label for="phone" class="form-control-label">Telepon</label>
                                         <input class="form-control @error('phone') is-invalid @enderror" 
                                                type="text" 
                                                id="phone" 
                                                name="phone" 
                                                value="{{ old('phone', $supplier->phone) }}" 
-                                               placeholder="Enter phone number">
+                                               placeholder="Contoh: 0812xxxxxxx">
                                         @error('phone')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
@@ -69,12 +69,12 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="address" class="form-control-label">Address</label>
+                                        <label for="address" class="form-control-label">Alamat</label>
                                         <textarea class="form-control @error('address') is-invalid @enderror" 
                                                   id="address" 
                                                   name="address" 
                                                   rows="3" 
-                                                  placeholder="Enter address">{{ old('address', $supplier->address) }}</textarea>
+                                                  placeholder="Opsional">{{ old('address', $supplier->address) }}</textarea>
                                         @error('address')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
@@ -83,10 +83,10 @@
                             </div>
                             <div class="d-flex justify-content-end">
                                 <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-save"></i> Update Supplier
+                                    <i class="fas fa-save"></i> Simpan Perubahan
                                 </button>
                                 <a href="{{ route('suppliers.index') }}" class="btn btn-secondary ms-2">
-                                    Cancel
+                                    Batal
                                 </a>
                             </div>
                         </form>

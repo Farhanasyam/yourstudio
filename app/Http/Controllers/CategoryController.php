@@ -86,7 +86,7 @@ class CategoryController extends Controller
         ]);
 
         return redirect()->route('categories.index')
-            ->with('success', 'Category created successfully.');
+            ->with('success', 'Kategori berhasil ditambahkan.');
     }
 
     /**
@@ -128,7 +128,7 @@ class CategoryController extends Controller
         ]);
 
         return redirect()->route('categories.index')
-            ->with('success', 'Category updated successfully.');
+            ->with('success', 'Kategori berhasil diperbarui.');
     }
 
     /**
@@ -139,12 +139,12 @@ class CategoryController extends Controller
         // Check if category has related items
         if ($category->items()->count() > 0) {
             return redirect()->route('categories.index')
-                ->with('error', 'Cannot delete category. It has associated items.');
+                ->with('error', 'Kategori masih dipakai barang, jadi tidak bisa dihapus.');
         }
 
         $category->delete();
 
         return redirect()->route('categories.index')
-            ->with('success', 'Category deleted successfully.');
+            ->with('success', 'Kategori berhasil dihapus.');
     }
 }

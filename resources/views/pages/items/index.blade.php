@@ -12,7 +12,7 @@
                     $filters = [
                         [
                             'name' => 'category_id',
-                            'label' => 'Category',
+                            'label' => 'Kategori',
                             'type' => 'select',
                             'options' => $categories->pluck('name', 'id')->toArray()
                         ],
@@ -24,12 +24,12 @@
                         ],
                         [
                             'name' => 'stock_status',
-                            'label' => 'Stock Status',
+                            'label' => 'Status Stok',
                             'type' => 'select',
                             'options' => [
-                                'in_stock' => 'In Stock',
-                                'out_of_stock' => 'Out of Stock',
-                                'low_stock' => 'Low Stock'
+                                'in_stock' => 'Tersedia',
+                                'out_of_stock' => 'Habis',
+                                'low_stock' => 'Menipis'
                             ]
                         ],
                         [
@@ -37,27 +37,27 @@
                             'label' => 'Status',
                             'type' => 'select',
                             'options' => [
-                                '1' => 'Active',
-                                '0' => 'Inactive'
+                                '1' => 'Aktif',
+                                '0' => 'Nonaktif'
                             ]
                         ],
                         [
                             'name' => 'price_min',
-                            'label' => 'Min Price',
+                            'label' => 'Harga minimum',
                             'type' => 'number',
-                            'placeholder' => 'Min price'
+                            'placeholder' => 'Harga minimum'
                         ],
                         [
                             'name' => 'price_max',
-                            'label' => 'Max Price',
+                            'label' => 'Harga maksimum',
                             'type' => 'number',
-                            'placeholder' => 'Max price'
+                            'placeholder' => 'Harga maksimum'
                         ]
                     ];
                 @endphp
                 
                 <x-search-form 
-                    placeholder="Search items by name, SKU, barcode, category, or supplier..." 
+                    placeholder="Cari nama, SKU, barcode, kategori, atau supplier..." 
                     :filters="$filters" 
                     :showFilters="true" />
                 
@@ -70,7 +70,7 @@
                                     <i class="fas fa-file-excel"></i> Import Excel
                                 </a>
                                 <a href="{{ route('items.create') }}" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-plus"></i> Add Item
+                                    <i class="fas fa-plus"></i> Tambah Barang
                                 </a>
                             </div>
                         </div>
@@ -88,30 +88,4 @@
         </div>
         @include('layouts.footers.auth.footer')
     </div>
-@endsection
-
-@section('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Show success messages using SweetAlert
-    @if(session('success'))
-        showSuccessAlert('{{ session('success') }}');
-    @endif
-    
-    // Show error messages using SweetAlert
-    @if(session('error'))
-        showErrorAlert('{{ session('error') }}');
-    @endif
-    
-    // Show warning messages using SweetAlert
-    @if(session('warning'))
-        showWarningAlert('{{ session('warning') }}');
-    @endif
-    
-    // Show info messages using SweetAlert
-    @if(session('info'))
-        showInfoAlert('{{ session('info') }}');
-    @endif
-});
-</script>
 @endsection

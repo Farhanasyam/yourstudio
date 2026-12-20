@@ -29,12 +29,12 @@ class StockAdjustment extends Model
 
     // Keys must match the `reason` enum column in the stock_adjustments table
     public const REASONS = [
-        'correction' => 'Stock Take / System Correction',
-        'damaged' => 'Damaged Items',
-        'expired' => 'Expired Items',
-        'lost' => 'Lost Items',
-        'found' => 'Found Items',
-        'other' => 'Other',
+        'correction' => 'Hasil hitung (opname)',
+        'damaged' => 'Rusak',
+        'expired' => 'Kedaluwarsa',
+        'lost' => 'Hilang',
+        'found' => 'Ditemukan',
+        'other' => 'Lainnya',
     ];
 
     public function getReasonLabelAttribute()

@@ -84,7 +84,7 @@
                             <div class="row">
                                 <div class="col-md-4">
                                     <div class="form-group">
-                                        <label for="role" class="form-control-label">Role <span class="text-danger">*</span></label>
+                                        <label for="role" class="form-control-label">Peran <span class="text-danger">*</span></label>
                                         <select class="form-select @error('role') is-invalid @enderror" 
                                                 name="role" 
                                                 id="role" 
@@ -107,9 +107,9 @@
                                                 id="approval_status" 
                                                 required>
                                             <option value="">Pilih Status</option>
-                                            <option value="pending" {{ old('approval_status', $user->approval_status) == 'pending' ? 'selected' : '' }}>Pending</option>
-                                            <option value="approved" {{ old('approval_status', $user->approval_status) == 'approved' ? 'selected' : '' }}>Approved</option>
-                                            <option value="rejected" {{ old('approval_status', $user->approval_status) == 'rejected' ? 'selected' : '' }}>Rejected</option>
+                                            <option value="pending" {{ old('approval_status', $user->approval_status) == 'pending' ? 'selected' : '' }}>Menunggu</option>
+                                            <option value="approved" {{ old('approval_status', $user->approval_status) == 'approved' ? 'selected' : '' }}>Disetujui</option>
+                                            <option value="rejected" {{ old('approval_status', $user->approval_status) == 'rejected' ? 'selected' : '' }}>Ditolak</option>
                                         </select>
                                         @error('approval_status')
                                             <div class="invalid-feedback">{{ $message }}</div>
@@ -179,7 +179,7 @@
                             <div class="d-flex justify-content-end">
                                 <a href="{{ route('user-management.index') }}" class="btn btn-secondary me-2">Batal</a>
                                 <button type="submit" class="btn btn-success">
-                                    <i class="fas fa-save"></i> Update User
+                                    <i class="fas fa-save"></i> Simpan Perubahan
                                 </button>
                             </div>
                         </form>

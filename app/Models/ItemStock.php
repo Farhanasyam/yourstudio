@@ -112,6 +112,33 @@ class ItemStock extends Model
             ->selectSub($sub(self::ONLINE), 'online_stock');
     }
 
+    /**
+     * Items for the scan / search box of the stock forms (public/assets/js/item-lines.js).
+     * $alsoIds: items already on the form being edited, even when they were deactivated since.
+     */
+    public static function pickerItems(array $alsoIds = [], ?int $onlyId = null): \Illuminate\Support\Collection
+    {
+        $showCost = (bool) Auth::user()?->canViewCost();
+
+        return static::itemsWithLocationStock()->with('barcodes:id,item_id,barcode_value,is_active')
+            ->where(fn ($q) => $q->where('items.is_active', true)->orWhereIn('items.id', $alsoIds))
+            ->when($onlyId, fn ($q) => $q->where('items.id', $onlyId))
+            ->orderBy('items.name')->get()
+            ->map(fn (Item $item) => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'sku' => $item->sku,
+                'unit' => $item->unit,
+                'codes' => $item->barcodes->pluck('barcode_value')->push($item->barcode, $item->sku)->filter()->unique()->values(),
+                'stock' => [
+                    self::OFFLINE => (int) $item->stock_quantity,
+                    self::ONLINE => (int) $item->online_stock,
+                    self::GUDANG_ATAS => (int) $item->gudang_atas_stock,
+                ],
+                'cost' => $showCost ? (float) $item->purchase_price : null, // harga beli is the owner's
+            ]);
+    }
+
     public function item()
     {
         return $this->belongsTo(Item::class);

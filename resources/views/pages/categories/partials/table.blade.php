@@ -3,13 +3,13 @@
         <thead>
             <tr>
                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                    Category</th>
+                    Kategori</th>
                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">
-                    Description</th>
+                    Deskripsi</th>
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                    Items Count</th>
+                    Jumlah Barang</th>
                 <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                    Created</th>
+                    Dibuat</th>
                 <th class="text-secondary opacity-7"></th>
             </tr>
         </thead>
@@ -38,7 +38,7 @@
                     </td>
                     <td class="align-middle">
                         <div class="btn-group" role="group">
-                            <a href="{{ route('categories.edit', $category) }}" class="btn btn-link text-secondary font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit category">
+                            <a href="{{ route('categories.edit', $category) }}" class="btn btn-link text-secondary font-weight-bold text-xs" data-toggle="tooltip" data-original-title="Edit kategori">
                                 <i class="fas fa-pencil-alt text-xs me-1"></i>Edit
                             </a>
                             <form id="delete-form-category-{{ $category->id }}" action="{{ route('categories.destroy', $category) }}" method="POST" class="d-inline">
@@ -46,8 +46,8 @@
                                 @method('DELETE')
                                 <button type="button" class="btn btn-link text-danger font-weight-bold text-xs" 
                                         onclick="deleteConfirmation('delete-form-category-{{ $category->id }}')"
-                                        data-toggle="tooltip" data-original-title="Delete category">
-                                    <i class="fas fa-trash text-xs me-1"></i>Delete
+                                        data-toggle="tooltip" data-original-title="Hapus kategori">
+                                    <i class="fas fa-trash text-xs me-1"></i>Hapus
                                 </button>
                             </form>
                         </div>
@@ -58,10 +58,10 @@
                     <td colspan="5" class="text-center py-4">
                         <div class="d-flex flex-column align-items-center">
                             <i class="ni ni-tag text-secondary opacity-10" style="font-size: 3rem;"></i>
-                            <p class="text-secondary mt-2">No categories found</p>
+                            <p class="text-secondary mt-2">Belum ada kategori</p>
                             @if(!request('search') && !request()->except(['page', 'search']))
                                 <a href="{{ route('categories.create') }}" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-plus"></i> Create First Category
+                                    <i class="fas fa-plus"></i> Tambah Kategori Pertama
                                 </a>
                             @endif
                         </div>

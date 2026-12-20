@@ -63,8 +63,8 @@
                 @php
                     $filters = [
                         ['name' => 'barcode_status', 'label' => 'Barcode', 'type' => 'select', 'options' => ['has' => 'Sudah punya', 'none' => 'Belum punya']],
-                        ['name' => 'category_id', 'label' => 'Category', 'type' => 'select', 'options' => $categories->pluck('name', 'id')->toArray()],
-                        ['name' => 'is_active', 'label' => 'Status', 'type' => 'select', 'options' => ['1' => 'Active', '0' => 'Inactive']],
+                        ['name' => 'category_id', 'label' => 'Kategori', 'type' => 'select', 'options' => $categories->pluck('name', 'id')->toArray()],
+                        ['name' => 'is_active', 'label' => 'Status', 'type' => 'select', 'options' => ['1' => 'Aktif', '0' => 'Nonaktif']],
                     ];
                 @endphp
                 <x-search-form
@@ -108,7 +108,7 @@
                                             </td>
                                             <td class="ps-2">
                                                 <p class="text-sm font-weight-bold mb-0">{{ $item->name }}
-                                                    @unless($item->is_active)<span class="badge badge-sm bg-secondary ms-1">Inactive</span>@endunless
+                                                    @unless($item->is_active)<span class="badge badge-sm bg-secondary ms-1">Nonaktif</span>@endunless
                                                 </p>
                                                 <p class="text-xs text-secondary mb-0">{{ $item->sku }} · {{ $item->category->name ?? '-' }}</p>
                                             </td>

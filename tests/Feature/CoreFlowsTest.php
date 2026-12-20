@@ -54,7 +54,7 @@ class CoreFlowsTest extends TestCase
         $r = $this->put("/items/{$item->id}", ['name' => 'Item Uji', 'sku' => 'UJI-001', 'category_id' => $cat->id,
             'purchase_price' => 5000, 'selling_price' => 10000, 'stock_quantity' => 5, 'minimum_stock' => 1, 'unit' => 'pcs']);
         $this->check('Item update', $r->getStatusCode() === 302 && !session('errors'), $this->describe($r));
-        $this->check('Item can be set inactive via edit form', str_contains(file_get_contents(resource_path('views/pages/items/edit.blade.php')), 'is_active'), 'edit form has no is_active field');
+        $this->check('Item can be set inactive via edit form', str_contains($this->get("/items/{$item->id}/edit")->getContent(), 'name="is_active"'), 'edit form has no is_active field');
         $r = $this->get('/items?search=Uji&stock_status=low_stock', ['X-Requested-With' => 'XMLHttpRequest']);
         $this->check('Items AJAX filter', $r->getStatusCode() === 200, $this->describe($r));
         $r = $this->get("/items/{$item->id}/print-barcode");
@@ -140,10 +140,10 @@ class CoreFlowsTest extends TestCase
         $this->check('Receipt page', $r->getStatusCode() === 200, $this->describe($r));
 
         // ---------- Transaction history / Sales ----------
-        foreach (["/transaction-history/{$trxId}", "/sales/{$trxId}", '/transaction-history?search=TRX', '/transaction-history-export', '/api/recent-transactions', '/sales?start_date=' . today()->toDateString() . '&end_date=' . today()->toDateString()] as $u) {
+        foreach (["/transaction-history/{$trxId}", '/transaction-history?search=TRX', '/transaction-history-export', '/api/recent-transactions', '/sales?start_date=' . today()->toDateString() . '&end_date=' . today()->toDateString()] as $u) {
             $r = $this->get($u); $this->check("GET $u", $r->getStatusCode() === 200, $this->describe($r));
         }
-        $this->check('Sales filter end_date includes today', str_contains($this->get('/sales?start_date=' . today()->toDateString() . '&end_date=' . today()->toDateString())->getContent(), Transaction::find($trxId)->transaction_code), '');
+        $this->check('History filter end_date includes today', str_contains($this->get('/transaction-history?start_date=' . today()->toDateString() . '&end_date=' . today()->toDateString())->getContent(), Transaction::find($trxId)->transaction_code), '');
         $r = $this->get('/sales?search=TRX');
         $this->check('Sales search', $r->getStatusCode() === 200, $this->describe($r));
         $r = $this->actingAs($kasir2)->get("/transaction-history/{$trxId}");
@@ -214,7 +214,7 @@ class CoreFlowsTest extends TestCase
 
         // ---------- Stock Adjustment ----------
         $before = $item->fresh()->stock_quantity;
-        $r = $this->post('/stock-adjustments', ['item_id' => $item->id, 'type' => 'increase', 'quantity' => 5, 'reason' => 'damaged', 'adjustment_date' => today()->toDateString()]);
+        $r = $this->post('/stock-opname', ['location' => 'offline', 'reason' => 'found', 'items' => [['item_id' => $item->id, 'quantity' => 5]]]);
         $adj = StockAdjustment::latest('id')->first();
         $this->check('Stock Adjustment store (form reason value)', (bool) $adj && $item->fresh()->stock_quantity === $before + 5, $this->describe($r));
         if (!$adj) {

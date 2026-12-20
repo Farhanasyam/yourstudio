@@ -13,6 +13,12 @@
         <div class="collapse navbar-collapse mt-sm-0 mt-2 me-md-0 me-sm-4" id="navbar">
             <ul class="navbar-nav justify-content-end align-items-center ms-md-auto gap-1">
                 <li class="nav-item d-flex align-items-center">
+                    <a href="{{ route('guide.index') }}" class="topnav-btn" aria-label="Panduan">
+                        <i class="fas fa-circle-question" aria-hidden="true"></i>
+                        <span class="d-sm-inline d-none">Panduan</span>
+                    </a>
+                </li>
+                <li class="nav-item d-flex align-items-center">
                     <a href="{{ route('profile') }}" class="topnav-btn" aria-label="Profil: {{ auth()->user()->name }}">
                         <i class="fas fa-user" aria-hidden="true"></i>
                         <span class="d-sm-inline d-none">{{ auth()->user()->name }}</span>
@@ -66,6 +72,7 @@
         </div>
     </div>
 </nav>
+@include('layouts.navbars.auth.section-tabs')
 
 <style>
     /* Notification menu. Text colors use the theme ink; coral stays a marker only (3:1 on white). */

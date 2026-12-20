@@ -48,10 +48,11 @@ class StockTransferController extends Controller
 
     public function create(Request $request)
     {
-        $items = ItemStock::itemsWithLocationStock()->where('is_active', true)->orderBy('name')->get();
+        $items = ItemStock::pickerItems();
         $from = isset(ItemStock::LOCATIONS[$request->from]) ? $request->from : ItemStock::GUDANG_ATAS;
-        $to = isset(ItemStock::LOCATIONS[$request->to]) && $request->to !== $from ? $request->to : null;
-        $selected = $request->item_id;
+        $to = isset(ItemStock::LOCATIONS[$request->to]) && $request->to !== $from ? $request->to
+            : ($from === ItemStock::OFFLINE ? ItemStock::GUDANG_ATAS : ItemStock::OFFLINE);
+        $selected = (int) $request->item_id;
 
         return view('pages.stock-transfers.create', compact('items', 'from', 'to', 'selected'));
     }

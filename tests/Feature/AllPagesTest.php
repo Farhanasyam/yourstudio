@@ -30,7 +30,7 @@ class AllPagesTest extends TestCase
         $this->actingAs($kasir)->postJson('/kasir/transaction', ['client_uuid' => (string) Str::uuid(), 'items' => [['id' => $item->id, 'quantity' => 1]], 'paid_amount' => 10000]);
         $supplierId = DB::table('suppliers')->insertGetId(['name' => 'Supplier Tes', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($admin)->post('/stock-in', ['supplier_id' => $supplierId, 'transaction_date' => today()->toDateString(), 'items' => [['item_id' => $item->id, 'quantity' => 1, 'purchase_price' => 1000]]]);
-        $this->post('/stock-adjustments', ['item_id' => $item->id, 'type' => 'increase', 'quantity' => 1, 'reason' => 'found', 'adjustment_date' => today()->toDateString()]);
+        $this->post('/stock-opname', ['location' => 'offline', 'reason' => 'found', 'items' => [['item_id' => $item->id, 'quantity' => 1]]]);
         $this->actingAs($super)->post('/reports', ['type' => 'daily_sales', 'name' => 'Tes', 'start_date' => today()->subWeek()->toDateString(), 'end_date' => today()->toDateString()]);
 
         $params = [

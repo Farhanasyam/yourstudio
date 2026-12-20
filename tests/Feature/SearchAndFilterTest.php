@@ -82,7 +82,7 @@ class SearchAndFilterTest extends TestCase
         $this->check('kasir can use barcode search', $this->actingAs($kasir)->get('/barcodes?search=EXTRA')->getStatusCode() === 200);
 
         // ---------- Stock Adjustments ----------
-        $this->actingAs($admin)->post('/stock-adjustments', ['item_id' => $item->id, 'type' => 'decrease', 'quantity' => 1, 'reason' => 'damaged', 'notes' => 'rusak uji', 'adjustment_date' => today()->toDateString()]);
+        $this->actingAs($admin)->post('/stock-opname', ['location' => 'offline', 'reason' => 'damaged', 'notes' => 'rusak uji', 'items' => [['item_id' => $item->id, 'quantity' => 1]]]);
         $r = $this->get('/stock-adjustments');
         $this->check('Stock Adjustments has search box', $r->getStatusCode() === 200 && str_contains($r->getContent(), 'name="search"'), $this->describe($r));
         $this->check('Stock Adjustments search by item', str_contains($this->get('/stock-adjustments?search=Amplas+Halus')->getContent(), 'Amplas Halus Uji'));
@@ -95,8 +95,8 @@ class SearchAndFilterTest extends TestCase
         $this->check('History search by item name', str_contains($this->get('/transaction-history?search=Amplas+Halus')->getContent(), $trx));
         $this->check('History search by cashier', str_contains($this->get('/transaction-history?search=' . urlencode($kasir->name))->getContent(), $trx));
         $this->check('History search excludes others', !str_contains($this->get('/transaction-history?search=TIDAKADA999')->getContent(), $trx));
-        $this->check('Sales search by item name', str_contains($this->actingAs($admin)->get('/sales?search=Amplas+Halus')->getContent(), $trx));
-        $this->check('Sales search excludes others', !str_contains($this->get('/sales?search=TIDAKADA999')->getContent(), $trx));
+        $this->check('Sales search by item name', str_contains($this->actingAs($admin)->get('/transaction-history?search=Amplas+Halus')->getContent(), $trx));
+        $this->check('Sales search excludes others', !str_contains($this->get('/transaction-history?search=TIDAKADA999')->getContent(), $trx));
 
         // ---------- Categories / Suppliers AJAX pagination keeps filters ----------
         $json = $this->get('/suppliers?search=Amplasindo', $ajax)->json();
@@ -115,7 +115,7 @@ class SearchAndFilterTest extends TestCase
         // ---------- Kasir only sees their own receipts / invoices / sales ----------
         $otherKasir = User::create(['name' => 'Kasir Lain', 'email' => 'kasir-lain@uji.test', 'password' => bcrypt('x12345678'), 'role' => 'kasir', 'is_active' => true, 'approval_status' => 'approved']);
         $ownId = \App\Models\Transaction::where('transaction_code', $trx)->value('id');
-        foreach (["/kasir/receipt/$ownId", "/kasir/invoice/$ownId", "/sales/$ownId"] as $u) {
+        foreach (["/kasir/receipt/$ownId", "/kasir/invoice/$ownId", "/transaction-history/$ownId"] as $u) {
             $this->check("other kasir blocked from $u", $this->actingAs($otherKasir)->get($u)->getStatusCode() === 404);
             $r = $this->actingAs($kasir)->get($u);
             $this->check("owner kasir can open $u", $r->getStatusCode() === 200, $this->describe($r));

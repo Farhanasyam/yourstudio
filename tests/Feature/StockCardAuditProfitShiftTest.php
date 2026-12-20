@@ -48,7 +48,7 @@ class StockCardAuditProfitShiftTest extends TestCase
         $line = $item->stockMovements()->where('type', 'stock_in')->first();
         $this->check('stock in on the card with its code', $line && $line->quantity === 10 && $line->reference_code === $stockIn->transaction_code && $line->user_id === $this->admin->id);
 
-        $this->post('/stock-adjustments', ['item_id' => $item->id, 'type' => 'decrease', 'quantity' => 2, 'reason' => 'damaged', 'adjustment_date' => today()->toDateString()]);
+        $this->post('/stock-opname', ['location' => 'offline', 'reason' => 'damaged', 'items' => [['item_id' => $item->id, 'quantity' => 2]]]);
         $adj = StockAdjustment::latest('id')->first();
         $this->put("/stock-adjustments/{$adj->id}", ['item_id' => $item->id, 'type' => 'decrease', 'quantity' => 3, 'reason' => 'damaged', 'adjustment_date' => today()->toDateString()]);
         $edits = $item->stockMovements()->where('type', 'adjustment_edit')->get();

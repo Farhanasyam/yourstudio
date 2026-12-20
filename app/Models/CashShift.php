@@ -12,7 +12,11 @@ use Illuminate\Support\Facades\Auth;
  */
 class CashShift extends Model
 {
+    /** An offline sale up to this long before the shift opened still belongs to it: device clocks run a bit behind. */
+    private const CLOCK_SLACK_MINUTES = 10;
+
     protected $fillable = [
+        'client_uuid',
         'user_id',
         'status',
         'opened_at',
@@ -64,7 +68,28 @@ class CashShift extends Model
             ->where('opened_at', '<=', $at)
             ->where(fn ($q) => $q->whereNull('closed_at')->orWhere('closed_at', '>=', $at))
             ->latest('opened_at')
-            ->first();
+            ->first()
+            ?? static::where('user_id', $userId)
+                ->whereBetween('opened_at', [$at, \Carbon\Carbon::instance($at)->addMinutes(self::CLOCK_SLACK_MINUTES)])
+                ->oldest('opened_at')
+                ->first();
+    }
+
+    /**
+     * What the browser needs to lock or unlock the Kasir page. It keeps the newest of these (`at`),
+     * because the offline copy of the Kasir page may be older than the last shift that was closed.
+     */
+    public static function stateFor(int $userId): array
+    {
+        $at = (int) floor(microtime(true) * 1000);
+        $shift = static::openFor($userId);
+
+        return [
+            'required' => (bool) SystemSetting::get('require_cash_shift', false),
+            'id' => $shift?->id,
+            'opened_at' => $shift?->opened_at->toIso8601String(),
+            'at' => $at,
+        ];
     }
 
     /**

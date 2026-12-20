@@ -12,6 +12,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @auth
     <meta name="user-id" content="{{ auth()->id() }}">
+    <meta name="cash-shift" content="{{ json_encode(\App\Models\CashShift::stateFor(auth()->id())) }}">
     @endauth
     <!-- Nunito: rounded terminals echo the hand-lettered logo -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -159,7 +160,7 @@
     <script src="/assets/js/responsive-tables.js"></script>
     @auth
     {{-- Offline cashier queue: syncs pending sales from any page --}}
-    <script src="/assets/js/kasir-offline.js"></script>
+    <script src="/assets/js/kasir-offline.js?v={{ filemtime(public_path('assets/js/kasir-offline.js')) }}"></script>
     @endauth
 
     @stack('scripts')

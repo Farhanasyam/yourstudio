@@ -10,24 +10,24 @@
             <div class="col-12">
                 @php
                     $filters = [
-                        ['name' => 'type', 'label' => 'Type', 'type' => 'select', 'options' => ['increase' => 'Increase', 'decrease' => 'Decrease']],
-                        ['name' => 'reason', 'label' => 'Reason', 'type' => 'select', 'options' => ['damaged' => 'Damaged', 'expired' => 'Expired', 'lost' => 'Lost', 'found' => 'Found', 'correction' => 'Correction', 'other' => 'Other']],
-                        ['name' => 'start_date', 'label' => 'Start Date', 'type' => 'date'],
-                        ['name' => 'end_date', 'label' => 'End Date', 'type' => 'date'],
+                        ['name' => 'type', 'label' => 'Jenis', 'type' => 'select', 'options' => ['increase' => 'Tambah', 'decrease' => 'Kurangi']],
+                        ['name' => 'reason', 'label' => 'Alasan', 'type' => 'select', 'options' => ['damaged' => 'Rusak', 'expired' => 'Kedaluwarsa', 'lost' => 'Hilang', 'found' => 'Ditemukan', 'correction' => 'Opname / koreksi', 'other' => 'Lainnya']],
+                        ['name' => 'start_date', 'label' => 'Dari Tanggal', 'type' => 'date'],
+                        ['name' => 'end_date', 'label' => 'Sampai Tanggal', 'type' => 'date'],
                     ];
                 @endphp
 
                 <x-search-form
-                    placeholder="Search adjustments by code, item, SKU, user, or notes..."
+                    placeholder="Cari kode, barang, SKU, pengguna, atau catatan..."
                     :filters="$filters"
                     :showFilters="true" />
 
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Stock Adjustments</h6>
-                            <a href="{{ route('stock-adjustments.create') }}" class="btn btn-primary btn-sm">
-                                <i class="fas fa-plus"></i> Add Stock Adjustment
+                            <h6>Riwayat Penyesuaian Stok Toko</h6>
+                            <a href="{{ route('stock-opname.create') }}" class="btn btn-primary btn-sm">
+                                <i class="fas fa-plus"></i> Opname / Penyesuaian
                             </a>
                         </div>
                     </div>
@@ -37,19 +37,19 @@
                                 <thead>
                                     <tr>
                                         <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                                            Transaction Code</th>
+                                            Kode</th>
                                         <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">
-                                            Item</th>
+                                            Barang</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                                            Type</th>
+                                            Jenis</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                                            Quantity</th>
+                                            Jumlah</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                                            Stock Before/After</th>
+                                            Stok Sebelum/Sesudah</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                                            Date</th>
+                                            Tanggal</th>
                                         <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">
-                                            Created By</th>
+                                            Oleh</th>
                                         <th class="text-secondary opacity-7"></th>
                                     </tr>
                                 </thead>
@@ -68,12 +68,12 @@
                                                 </div>
                                             </td>
                                             <td>
-                                                <p class="text-xs font-weight-bold mb-0">{{ $adjustment->item->name ?? 'N/A' }}</p>
+                                                <p class="text-xs font-weight-bold mb-0">{{ $adjustment->item->name ?? '-' }}</p>
                                                 <p class="text-xs text-secondary mb-0">{{ $adjustment->item->sku ?? '' }}</p>
                                             </td>
                                             <td class="align-middle text-center text-sm">
                                                 <span class="badge badge-sm bg-gradient-{{ $adjustment->type === 'increase' ? 'success' : 'warning' }}">
-                                                    {{ ucfirst($adjustment->type) }}
+                                                    {{ $adjustment->type === 'increase' ? 'Tambah' : 'Kurangi' }}
                                                 </span>
                                             </td>
                                             <td class="align-middle text-center text-sm">
@@ -93,13 +93,13 @@
                                             </td>
                                             <td class="align-middle text-center text-sm">
                                                 <span class="text-secondary text-xs font-weight-bold">
-                                                    {{ $adjustment->user->name ?? 'N/A' }}
+                                                    {{ $adjustment->user->name ?? '-' }}
                                                 </span>
                                             </td>
                                             <td class="align-middle">
                                                 {{-- Inline icon actions: a dropdown here widened the table with its hidden menu --}}
                                                 <div class="d-flex align-items-center gap-1">
-                                                    <a href="{{ route('stock-adjustments.show', $adjustment) }}" class="btn btn-link text-info p-1 mb-0" title="View">
+                                                    <a href="{{ route('stock-adjustments.show', $adjustment) }}" class="btn btn-link text-info p-1 mb-0" title="Lihat">
                                                         <i class="fas fa-eye text-sm"></i>
                                                     </a>
                                                     <a href="{{ route('stock-adjustments.edit', $adjustment) }}" class="btn btn-link text-secondary p-1 mb-0" title="Edit">
@@ -108,8 +108,8 @@
                                                     <form action="{{ route('stock-adjustments.destroy', $adjustment) }}" method="POST" class="d-inline">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="btn btn-link text-danger p-1 mb-0" title="Delete"
-                                                                onclick="return confirmButtonSubmit(this, 'Are you sure you want to delete this stock adjustment? This will reverse the adjustment.', 'Confirm Delete')">
+                                                        <button type="submit" class="btn btn-link text-danger p-1 mb-0" title="Hapus"
+                                                                onclick="return confirmButtonSubmit(this, 'Hapus penyesuaian ini? Stok dikembalikan seperti sebelumnya.', 'Hapus Penyesuaian')">
                                                             <i class="fas fa-trash text-sm"></i>
                                                         </button>
                                                     </form>
@@ -121,8 +121,8 @@
                                             <td colspan="8" class="text-center py-4">
                                                 <div class="d-flex flex-column align-items-center">
                                                     <i class="fas fa-adjust fa-3x text-secondary mb-3"></i>
-                                                    <h6 class="text-secondary">No Stock Adjustments found</h6>
-                                                    <p class="text-xs text-secondary">Create your first stock adjustment to get started.</p>
+                                                    <h6 class="text-secondary">Belum ada penyesuaian stok</h6>
+                                                    <p class="text-xs text-secondary">Penyesuaian stok toko akan muncul di sini.</p>
                                                 </div>
                                             </td>
                                         </tr>

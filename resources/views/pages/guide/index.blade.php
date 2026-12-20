@@ -48,15 +48,16 @@
                 'id' => 'kasir', 'icon' => 'ni ni-money-coins', 'title' => 'Kasir (Transaksi Penjualan)', 'roles' => $all, 'route' => 'kasir.index',
                 'intro' => 'Tempat mencatat penjualan: scan barang, terima pembayaran, lalu cetak struk atau invoice.',
                 'steps' => [
-                    'Jika toko mewajibkan shift, buka shift dulu di menu <b>Shift Kasir</b> (lihat panduan Shift).',
+                    'Jika toko mewajibkan shift, isi modal awal di bagian atas halaman Kasir lalu klik <b>Buka Shift</b>.',
                     'Scan barcode barang, atau ketik nama/SKU di kolom pencarian. Pilih saran dengan tombol panah <kbd>↑</kbd> <kbd>↓</kbd> lalu <kbd>Enter</kbd>.',
                     'Barang masuk ke <b>Keranjang Belanja</b>. Ubah jumlah dengan tombol +/− atau ketik langsung, dan hapus barang yang batal dibeli.',
                     'Isi <b>diskon</b> bila ada (opsional) dan <b>Nama Pelanggan</b> bila perlu dicantumkan di invoice.',
-                    'Pilih <b>Metode Pembayaran</b>: Tunai, Kartu Debit/Kredit, Transfer Bank, atau QRIS.',
+                    'Pilih <b>Metode Pembayaran</b>: Tunai, QRIS, Kartu, atau Transfer.',
                     'Untuk tunai, isi <b>Jumlah Bayar</b>. Kembalian dihitung otomatis. Untuk non-tunai, pastikan dana sudah diterima (EDC, QRIS, atau mutasi rekening).',
-                    'Klik <b>Proses Pembayaran</b> (atau tekan <kbd>Enter</kbd> di kolom jumlah bayar). Struk bisa dicetak; invoice A4 tersedia dari struk atau riwayat transaksi.',
+                    'Klik <b>Proses Pembayaran</b> (atau tekan Enter di kolom jumlah bayar). Pembayaran tunai langsung tersimpan; non-tunai ditanya dulu apakah uangnya sudah diterima. Struk bisa dicetak; invoice A4 tersedia dari struk atau riwayat transaksi.',
                 ],
                 'tips' => [
+                    '<b>Tanpa mouse:</b> setelah barang terakhir, tekan <kbd>Enter</kbd> di kotak scan yang kosong, ketik uangnya, lalu <kbd>Enter</kbd> lagi. <kbd>Esc</kbd> di Jumlah Bayar kembali ke kotak scan.',
                     'Kasir hanya boleh memberi diskon sampai batas persen yang diatur Admin di Pengaturan Sistem. Admin tidak dibatasi.',
                     '<b>Internet putus?</b> Kasir tetap bisa berjualan. Transaksi disimpan di perangkat dan tampil sebagai "menunggu sinkron", lalu otomatis terkirim saat internet kembali. Jangan hapus data browser sebelum semua tersinkron.',
                     'Transaksi offline yang harganya berbeda dengan harga di sistem ditandai "perlu ditinjau" dan Admin mendapat notifikasi.',
@@ -66,12 +67,15 @@
                 'id' => 'shift', 'icon' => 'fas fa-user-clock', 'title' => 'Shift Kasir', 'roles' => $all, 'route' => 'shifts.index',
                 'intro' => 'Mencatat uang di laci kasir dari awal sampai akhir tugas, supaya selisih kas mudah diketahui.',
                 'steps' => [
-                    'Saat mulai bertugas, hitung uang di laci, lalu klik <b>Buka Shift</b> dan isi jumlahnya sebagai <b>modal awal</b>.',
-                    'Semua transaksi Anda selama shift terbuka otomatis masuk ke shift ini.',
+                    'Saat mulai bertugas, hitung uang di laci, lalu isi jumlahnya di kotak <b>Buka Shift</b> di halaman Kasir (atau di menu Shift Kasir).',
+                    'Halaman Kasir terkunci sampai shift dibuka. Setelah itu semua transaksi Anda otomatis masuk ke shift ini.',
                     'Saat selesai, hitung lagi uang tunai di laci lalu klik <b>Tutup Shift</b> dan isi jumlahnya.',
                     'Sistem membandingkan uang di laci dengan <b>modal awal + penjualan tunai</b>, lalu menampilkan selisihnya (lebih/kurang).',
                 ],
                 'tips' => [
+                    '<b>Internet mati?</b> Shift tetap bisa dibuka di halaman Kasir dan dikirim otomatis saat internet kembali. Menutup shift perlu internet, supaya semua penjualan sudah terhitung.',
+                    'Shift dicatat per akun. Sebaiknya satu laci dipegang satu kasir per shift, supaya hitungan kasnya tidak tercampur.',
+                    'Superadmin bisa mematikan kewajiban buka shift di Pengaturan (<b>Wajib Buka Shift</b>).',
                     'Riwayat shift bisa dibuka untuk melihat rincian transaksi dan selisih kas setiap shift.',
                     'Refund atau pelunasan tunai untuk transaksi dari shift yang sudah ditutup dihitung di shift yang <b>sedang terbuka</b>, karena uangnya keluar atau masuk laci saat itu.',
                 ],
@@ -103,13 +107,16 @@
                 'tips' => ['Teks judul, pembuka, catatan pembayaran, dan penutup invoice diatur Super Admin di <b>Pengaturan Invoice</b>.'],
             ],
             [
-                'id' => 'sales', 'icon' => 'ni ni-chart-bar-32', 'title' => 'Rekap Penjualan', 'roles' => $all, 'route' => 'sales.index',
-                'intro' => 'Ringkasan dan daftar penjualan yang sudah selesai, dengan perbandingan hari ini dan kemarin.',
+                'id' => 'sales', 'icon' => 'ni ni-chart-bar-32', 'title' => 'Ringkasan Penjualan', 'roles' => $all, 'route' => 'sales.index',
+                'intro' => 'Total penjualan, grafik per hari dan per kategori, serta barang terlaris untuk periode yang Anda pilih.',
                 'steps' => [
-                    'Lihat total penjualan hari ini dibanding kemarin di bagian atas.',
-                    'Gunakan filter tanggal untuk melihat penjualan periode tertentu, lalu klik transaksi untuk detailnya.',
+                    'Buka <b>Riwayat Transaksi</b>, lalu pilih tab <b>Ringkasan</b>.',
+                    'Isi tanggal awal dan akhir, lalu klik <b>Tampilkan</b>.',
+                    'Klik <b>Lihat transaksinya</b> untuk membuka daftar transaksi di periode yang sama.',
                 ],
-                'tips' => ['Kasir hanya melihat penjualannya sendiri; Admin dan Super Admin melihat semua kasir.'],
+                'tips' => [
+                    'Kasir hanya melihat penjualannya sendiri; Admin dan Super Admin melihat semua kasir.',
+                ],
             ],
         ],
         'Barang & Stok' => [
@@ -119,50 +126,69 @@
                     ? 'Daftar semua barang yang dijual: nama, SKU, kategori, supplier, harga beli, harga jual, margin, dan stok.'
                     : 'Daftar semua barang yang dijual: nama, SKU, kategori, supplier, harga jual, dan stok. Harga beli dan margin hanya terlihat oleh Super Admin.',
                 'steps' => [
-                    'Klik tombol tambah, isi nama, kategori, harga beli, harga jual, stok awal, stok minimum, dan satuan, lalu simpan.',
+                    'Klik <b>Tambah Barang</b>, isi nama, kategori, harga beli, harga jual, dan stok awal, lalu simpan. SKU dan barcode dibuat otomatis; scan barcode kemasannya kalau ada.',
+                    'Setelah disimpan, klik <b>Cetak Label</b> untuk mencetak barcodenya atau <b>Tambah Barang Lagi</b>.',
                     'Untuk memasukkan banyak barang sekaligus, gunakan <b>Import</b> dari file Excel (.xlsx/.csv, maks. 10MB). Ikuti urutan kolom dan contoh template di halaman import.',
                     auth()->user()->canViewCost()
                         ? 'Klik ikon edit untuk mengubah data barang, termasuk harga beli. Untuk berhenti menjual barang, <b>nonaktifkan</b> lewat Edit.'
                         : 'Klik ikon edit untuk mengubah data barang. Harga beli tidak ada di form Edit: harga beli diperbarui otomatis dari <b>Stok Masuk</b>. Untuk berhenti menjual barang, <b>nonaktifkan</b> lewat Edit.',
                 ],
                 'tips' => [
-                    '<b>Harga beli</b> penting: dipakai untuk menghitung HPP dan laba di laporan. Barang tanpa harga beli akan terlihat seolah untung penuh. Isi harga beli dengan benar saat menambah barang dan di setiap Stock In.',
+                    '<b>Harga beli</b> penting: dipakai untuk menghitung HPP dan laba di laporan. Barang tanpa harga beli akan terlihat seolah untung penuh. Isi harga beli dengan benar saat menambah barang dan di setiap Stok Masuk.',
                     'Barang yang sudah punya riwayat transaksi/stok tidak bisa dihapus agar data lama tetap utuh. Nonaktifkan saja.',
-                    'Stok sebaiknya diubah lewat <b>Stok Masuk</b> atau <b>Penyesuaian Stok</b>, bukan diedit langsung, supaya tercatat di Kartu Stok.',
+                    'Stok sebaiknya diubah lewat <b>Stok Masuk</b> atau <b>Opname</b>, bukan diedit langsung, supaya tercatat di Kartu Stok.',
                 ],
             ],
             [
                 'id' => 'kategori', 'icon' => 'ni ni-tag', 'title' => 'Kategori & Supplier', 'roles' => $admins, 'route' => 'categories.index',
                 'intro' => 'Kategori mengelompokkan barang (dipakai di laporan per kategori). Supplier adalah pemasok tempat Anda membeli barang.',
                 'steps' => [
-                    'Buka <b>Kategori</b>, klik tombol tambah, isi nama (dan kode bila ada), lalu simpan.',
-                    'Buka <b>Supplier</b>, klik tombol tambah, isi nama, kontak, dan alamat pemasok.',
+                    'Buka menu <b>Barang</b>, pilih tab <b>Kategori</b>, klik tombol tambah, isi nama (dan kode bila ada), lalu simpan.',
+                    'Pilih tab <b>Supplier</b>, klik tombol tambah, isi nama, kontak, dan alamat pemasok.',
                     'Pilih kategori dan supplier saat menambah barang atau mencatat stok masuk.',
                 ],
                 'tips' => ['Kategori atau supplier yang masih dipakai barang tidak bisa dihapus. Supplier yang punya riwayat stok masuk juga tidak bisa dihapus.'],
             ],
             [
                 'id' => 'stok-masuk', 'icon' => 'ni ni-cart', 'title' => 'Stok Masuk', 'roles' => $admins, 'route' => 'stock-in.index',
-                'intro' => 'Mencatat pembelian/penerimaan barang dari supplier. Stok bertambah otomatis.',
+                'intro' => 'Mencatat barang yang diterima dari supplier. Stok bertambah otomatis di tempat yang Anda pilih.',
                 'steps' => [
-                    'Klik tombol tambah, lalu pilih supplier dan tanggal.',
-                    'Tambahkan barang satu per satu: pilih barang, isi jumlah dan <b>harga beli</b> per unit.',
-                    'Simpan. Stok setiap barang bertambah dan tercatat di Kartu Stok dengan kode transaksi stok masuk.',
+                    'Klik <b>Tambah Stok Masuk</b>, pilih supplier, lalu pilih <b>Masuk ke</b>: toko, online, atau gudang.',
+                    'Scan barcode barang, atau ketik nama/SKU lalu tekan Enter. Barang yang discan dua kali jumlahnya bertambah satu.',
+                    'Isi jumlah dan harga beli, lalu scan barang berikutnya. Enter memindahkan kursor ke kolom berikutnya.',
+                    'Klik <b>Simpan Stok Masuk</b>, lalu <b>Cetak Label</b>. Jumlah label sudah terisi sesuai barang yang masuk dan bisa diubah.',
                 ],
-                'tips' => ['Salah input? Edit transaksi stok masuknya. Sistem hanya menambah/mengurangi selisihnya, jadi stok tetap akurat.'],
+                'tips' => [
+                    'Barcode belum terdaftar? Form <b>Barang baru</b> terbuka otomatis, dan setelah disimpan barangnya langsung masuk daftar. Untuk barang tanpa barcode, klik <b>Tambah barang baru</b> di atas kotak scan.',
+                    'Salah input? Edit stok masuknya. Sistem hanya menambah atau mengurangi selisihnya.',
+                ],
             ],
             [
-                'id' => 'penyesuaian', 'icon' => 'fas fa-sliders-h', 'title' => 'Penyesuaian Stok', 'roles' => $admins, 'route' => 'stock-adjustments.index',
-                'intro' => 'Mengoreksi stok di luar penjualan dan pembelian, misalnya hasil stock opname, barang rusak, kedaluwarsa, hilang, atau ditemukan.',
+                'id' => 'penyesuaian', 'icon' => 'fas fa-sliders-h', 'title' => 'Opname & Penyesuaian Stok', 'roles' => $admins, 'route' => 'stock-opname.create',
+                'intro' => 'Mencocokkan stok dengan hitungan fisik, atau mencatat barang rusak, kedaluwarsa, hilang, dan ditemukan. Satu form untuk toko, online, dan gudang.',
                 'steps' => [
-                    'Klik tombol tambah, lalu pilih barang.',
-                    'Pilih jenis: <b>Tambah</b> (stok bertambah) atau <b>Kurangi</b> (stok berkurang), lalu isi jumlahnya.',
-                    'Pilih alasan: Stock Opname/Koreksi, Rusak, Kedaluwarsa, Hilang, Ditemukan, atau Lainnya, lalu tambahkan catatan dan simpan.',
+                    'Buka <b>Stok</b>, pilih tab <b>Opname &amp; Penyesuaian</b>, lalu pilih lokasinya.',
+                    'Untuk opname, biarkan pilihan <b>Hasil hitung (opname)</b>. Scan barang dan ketik jumlah fisiknya; selisihnya dihitung otomatis.',
+                    'Untuk barang rusak, kedaluwarsa, hilang, atau ditemukan, pilih alasannya lalu ketik berapa yang berkurang atau bertambah.',
+                    'Klik <b>Simpan Stok</b>. Beberapa barang bisa disimpan sekaligus.',
                 ],
-                'tips' => ['Lakukan stock opname rutin: hitung fisik barang, lalu sesuaikan selisihnya di sini dengan alasan "Stock Take / System Correction".'],
+                'tips' => [
+                    'Kalau ada barang yang terjual saat Anda menghitung, sistem meminta barang itu dihitung ulang supaya angkanya tidak salah.',
+                ],
             ],
             [
-                'id' => 'kartu-stok', 'icon' => 'fas fa-clipboard-list', 'title' => 'Kartu Stok', 'roles' => $admins, 'route' => 'stock-card.index',
+                'id' => 'pindah-stok', 'icon' => 'fas fa-right-left', 'title' => 'Pindah Stok', 'roles' => $admins, 'route' => 'stock-transfers.create',
+                'intro' => 'Memindahkan barang antar lokasi, misalnya dari gudang ke toko.',
+                'steps' => [
+                    'Buka <b>Stok</b>, pilih tab <b>Pindah Stok</b>, lalu pilih asal dan tujuannya.',
+                    'Scan atau cari barang, isi jumlahnya, lalu klik <b>Simpan Pindah Stok</b>.',
+                ],
+                'tips' => [
+                    'Salah pindah? Batalkan dari <b>Riwayat pindah stok</b>; stoknya kembali ke tempat asal.',
+                ],
+            ],
+            [
+                'id' => 'kartu-stok', 'icon' => 'fas fa-clipboard-list', 'title' => 'Riwayat Stok (Kartu Stok)', 'roles' => $admins, 'route' => 'stock-card.index',
                 'intro' => 'Riwayat keluar-masuk setiap barang: stok awal, stok masuk, penjualan, pembatalan, dan penyesuaian.',
                 'steps' => [
                     'Pilih barang dan periode tanggal.',
@@ -216,7 +242,7 @@
                 ],
                 'tips' => [
                     'Contoh notifikasi: stok menipis, pendaftaran pengguna baru, akun disetujui, dan transaksi offline yang perlu ditinjau.',
-                    '<b>Admin:</b> selama ada barang habis atau di bawah stok minimum, peringatan <b>Stok Perlu Diisi</b> selalu tampil paling atas. Peringatan ini hilang sendiri setelah stok diisi lewat Stock In atau Stock Adjustment, jadi tidak bisa ditandai dibaca.',
+                    '<b>Admin:</b> selama ada barang habis atau di bawah stok minimum, peringatan <b>Stok Perlu Diisi</b> selalu tampil paling atas. Peringatan ini hilang sendiri setelah stok diisi lewat Stok Masuk atau Opname, jadi tidak bisa ditandai dibaca.',
                 ],
             ],
             [

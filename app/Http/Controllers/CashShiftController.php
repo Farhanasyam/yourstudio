@@ -5,9 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\CashShift;
 use App\Models\User;
+use App\Notifications\OfflineShiftReviewNotification;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Shift kasir. A cashier sees and closes their own shifts; admins see all of them
@@ -42,38 +46,93 @@ class CashShiftController extends Controller
         return view('pages.shifts.index', compact('shifts', 'openShift', 'cashiers'));
     }
 
+    /**
+     * Open a shift. The Kasir page sends JSON with a client_uuid, so a retry never opens a second one.
+     * With `offline` the shift was opened in the browser earlier: it keeps the time it was opened
+     * and is sent before the sales made in it.
+     */
     public function store(Request $request)
     {
         $request->validate([
             'opening_cash' => 'required|numeric|min:0',
             'opening_note' => 'nullable|string|max:500',
+            'client_uuid' => 'nullable|uuid',
+            'offline' => 'nullable|boolean',
+            'opened_at' => 'nullable|date',
         ], [
             'opening_cash.required' => 'Modal awal wajib diisi (isi 0 jika laci kosong).',
         ]);
 
-        $shift = DB::transaction(function () use ($request) {
+        $offline = $request->boolean('offline') && $request->filled('client_uuid');
+        $openedAt = now();
+        $clockWrong = false;
+        if ($offline && $request->filled('opened_at')) {
+            $sent = Carbon::parse($request->opened_at)->setTimezone(config('app.timezone'));
+            $clockWrong = !$sent->between(now()->subDays(30), now()->addMinutes(10));
+            $openedAt = $clockWrong ? now() : $sent->min(now());
+        }
+
+        [$shift, $result] = DB::transaction(function () use ($request, $openedAt) {
             // Lock the cashier's row so a double click can't open two shifts
             User::whereKey(Auth::id())->lockForUpdate()->first();
-            if (CashShift::openFor(Auth::id())) {
-                return null;
+
+            $uuid = $request->client_uuid;
+            if ($uuid && ($sent = CashShift::where('client_uuid', $uuid)->first())) {
+                return [$sent, 'repeat'];
+            }
+            if ($open = CashShift::openFor(Auth::id())) {
+                return [$open, 'exists'];
             }
 
-            return CashShift::create([
+            return [CashShift::create([
+                'client_uuid' => $uuid,
                 'user_id' => Auth::id(),
                 'status' => 'open',
-                'opened_at' => now(),
+                'opened_at' => $openedAt,
                 'opening_cash' => $request->opening_cash,
                 'opening_note' => $request->opening_note,
-            ]);
+            ]), 'opened'];
         });
+        abort_if($shift->user_id !== Auth::id(), 409, 'Kode shift sudah dipakai kasir lain.');
 
-        if (!$shift) {
+        $cash = 'Rp ' . number_format((float) $request->opening_cash, 0, ',', '.');
+        if ($result === 'opened') {
+            AuditLog::record('shift_opened', "Membuka shift dengan modal {$cash}"
+                . ($offline ? ' (dibuka offline ' . $shift->opened_at->format('d/m/Y H:i') . ')' : ''), $shift);
+            if ($clockWrong) {
+                $this->notifyReview($shift, 'Jam perangkat salah saat shift dibuka offline, jadi dicatat dengan jam pengiriman. Periksa jam di perangkat kasir.');
+            }
+        } elseif ($result === 'exists' && $offline && Cache::add('offline_shift_' . $request->client_uuid, true, now()->addDays(30))) {
+            $this->notifyReview($shift, 'Membuka shift offline ' . $openedAt->format('d/m/Y H:i') . " dengan modal {$cash}, padahal shift "
+                . $shift->opened_at->format('d/m/Y H:i') . ' belum ditutup. Shift baru tidak dibuat; periksa hitungan kasnya.');
+        }
+
+        if ($request->expectsJson()) {
+            $refused = $result === 'exists' && !$offline;
+
+            return response()->json([
+                'success' => !$refused,
+                'message' => $refused ? 'Anda masih punya shift yang terbuka, jadi shift itu yang dipakai.' : 'Shift dibuka. Selamat bekerja!',
+                'shift' => CashShift::stateFor(Auth::id()),
+            ], $refused ? 409 : 200);
+        }
+
+        if ($result === 'exists') {
             return redirect()->route('shifts.index')->with('error', 'Anda masih punya shift yang terbuka. Tutup dulu sebelum membuka shift baru.');
         }
 
-        AuditLog::record('shift_opened', 'Membuka shift dengan modal Rp ' . number_format($shift->opening_cash, 0, ',', '.'), $shift);
-
         return redirect()->route('kasir.index')->with('success', 'Shift dibuka. Selamat bekerja!');
+    }
+
+    private function notifyReview(CashShift $shift, string $issue): void
+    {
+        try {
+            User::whereIn('role', ['admin', 'superadmin'])->where('is_active', true)->where('approval_status', 'approved')->get()
+                ->each(fn (User $user) => $user->notify(new OfflineShiftReviewNotification($shift, $issue)));
+        } catch (\Exception $e) {
+            // The shift is already saved; a notification problem must not turn it into an error
+            Log::error('Offline shift notification failed: ' . $e->getMessage());
+        }
     }
 
     public function show(CashShift $shift)

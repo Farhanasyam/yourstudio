@@ -12,27 +12,27 @@
                     $filters = [
                         [
                             'name' => 'items_count',
-                            'label' => 'Items Count',
+                            'label' => 'Jumlah Barang',
                             'type' => 'select',
                             'options' => [
-                                'has_items' => 'Has Items',
-                                'no_items' => 'No Items'
+                                'has_items' => 'Ada barang',
+                                'no_items' => 'Tidak ada barang'
                             ]
                         ]
                     ];
                 @endphp
                 
                 <x-search-form 
-                    placeholder="Search categories by name, description, or code..." 
+                    placeholder="Cari nama, deskripsi, atau kode kategori..." 
                     :filters="$filters" 
                     :showFilters="true" />
                 
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Categories</h6>
+                            <h6>Kategori</h6>
                             <a href="{{ route('categories.create') }}" class="btn btn-primary btn-sm">
-                                <i class="fas fa-plus"></i> Add Category
+                                <i class="fas fa-plus"></i> Tambah Kategori
                             </a>
                         </div>
                     </div>

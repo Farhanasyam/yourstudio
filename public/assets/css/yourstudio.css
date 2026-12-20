@@ -297,6 +297,25 @@ hr.horizontal.dark { background-image: none; background-color: var(--ys-line); o
 .nav-pills .nav-link.active { color: var(--ys-brand); background-color: var(--ys-surface); font-weight: 700; }
 .nav-tabs .nav-link.active { color: var(--ys-brand); font-weight: 700; }
 
+/* ---------- Section tabs (pages sharing one menu item, on the brown header) ---------- */
+
+.section-tabs { display: flex; gap: 4px; overflow-x: auto; position: relative; }
+.section-tabs a {
+    flex: none;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: var(--ys-radius);
+    color: #fff;
+    font-size: .9rem;
+    font-weight: 700;
+}
+.section-tabs a:hover { background: var(--ys-brand-hover); text-decoration: none; }
+.section-tabs a.active { background: var(--ys-surface); color: var(--ys-brand); }
+.section-tabs a:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.section-tabs a.active:focus-visible { outline-color: var(--ys-brand); }
+
 /* ---------- Sidebar ---------- */
 
 #sidenav-main {

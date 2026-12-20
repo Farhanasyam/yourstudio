@@ -12,11 +12,11 @@
                     $filters = [
                         [
                             'name' => 'items_count',
-                            'label' => 'Items Count',
+                            'label' => 'Jumlah Barang',
                             'type' => 'select',
                             'options' => [
-                                'has_items' => 'Has Items',
-                                'no_items' => 'No Items'
+                                'has_items' => 'Ada barang',
+                                'no_items' => 'Tidak ada barang'
                             ]
                         ],
                         [
@@ -24,15 +24,15 @@
                             'label' => 'Status',
                             'type' => 'select',
                             'options' => [
-                                '1' => 'Active',
-                                '0' => 'Inactive'
+                                '1' => 'Aktif',
+                                '0' => 'Nonaktif'
                             ]
                         ]
                     ];
                 @endphp
                 
                 <x-search-form 
-                    placeholder="Search suppliers by name, contact person, phone, email, or address..." 
+                    placeholder="Cari nama, kontak, telepon, email, atau alamat..." 
                     :filters="$filters" 
                     :showFilters="true" />
                 
@@ -41,7 +41,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <h6>Suppliers</h6>
                             <a href="{{ route('suppliers.create') }}" class="btn btn-primary btn-sm">
-                                <i class="fas fa-plus"></i> Add Supplier
+                                <i class="fas fa-plus"></i> Tambah Supplier
                             </a>
                         </div>
                     </div>

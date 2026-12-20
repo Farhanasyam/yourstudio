@@ -21,6 +21,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StockInController;
 use App\Http\Controllers\StockAdjustmentController;
+use App\Http\Controllers\StockOpnameController;
 use App\Http\Controllers\BarcodeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\CategoryController;
@@ -128,10 +129,13 @@ Route::group(['middleware' => ['auth', 'approved', 'admin', 'prevent.back']], fu
 	Route::put('/stock-in/{stockIn}', [StockInController::class, 'update'])->name('stock-in.update');
 	Route::delete('/stock-in/{stockIn}', [StockInController::class, 'destroy'])->name('stock-in.destroy');
 	
-	// Stock Adjustment CRUD Routes - Admin only
+	// Opname and corrections of any place, on one form
+	Route::get('/stock-opname', [StockOpnameController::class, 'create'])->name('stock-opname.create');
+	Route::post('/stock-opname', [StockOpnameController::class, 'store'])->name('stock-opname.store');
+
+	// Records of shop floor corrections (made on the opname form above)
 	Route::get('/stock-adjustments', [StockAdjustmentController::class, 'index'])->name('stock-adjustments.index');
-	Route::get('/stock-adjustments/create', [StockAdjustmentController::class, 'create'])->name('stock-adjustments.create');
-	Route::post('/stock-adjustments', [StockAdjustmentController::class, 'store'])->name('stock-adjustments.store');
+	Route::redirect('/stock-adjustments/create', '/stock-opname');
 	Route::get('/stock-adjustments/{stockAdjustment}', [StockAdjustmentController::class, 'show'])->name('stock-adjustments.show');
 	Route::get('/stock-adjustments/{stockAdjustment}/edit', [StockAdjustmentController::class, 'edit'])->name('stock-adjustments.edit');
 	Route::put('/stock-adjustments/{stockAdjustment}', [StockAdjustmentController::class, 'update'])->name('stock-adjustments.update');
@@ -143,8 +147,9 @@ Route::group(['middleware' => ['auth', 'approved', 'admin', 'prevent.back']], fu
 	// Stock per place: gudang atas, toko (offline) and online
 	Route::get('/stock-locations', [StockLocationController::class, 'index'])->name('stock-locations.index');
 	Route::get('/stock-locations/movements', [StockLocationController::class, 'movements'])->name('stock-locations.movements');
-	Route::get('/stock-locations/adjust', [StockLocationController::class, 'adjustForm'])->name('stock-locations.adjust-form');
-	Route::post('/stock-locations/adjust', [StockLocationController::class, 'adjust'])->name('stock-locations.adjust');
+	Route::redirect('/stock-locations/adjust', '/stock-opname');
+	// Fresh items for the scan box of the stock forms
+	Route::get('/stock-locations/items', [StockLocationController::class, 'items'])->name('stock-locations.items');
 
 	// Moving stock between places (e.g. gudang atas -> toko / online)
 	Route::get('/stock-transfers', [StockTransferController::class, 'index'])->name('stock-transfers.index');
@@ -173,9 +178,9 @@ Route::group(['middleware' => ['auth', 'approved', 'admin', 'prevent.back']], fu
 
 // Routes for Kasir, Admin, and Super Admin (Sales and Barcode viewing)
 Route::group(['middleware' => ['auth', 'approved', 'prevent.back']], function () {
-	// Sales CRUD Routes
+	// Sales summary (tab of Riwayat Transaksi)
 	Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
-	Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
+	Route::get('/sales/{sale}', fn ($sale) => redirect()->route('transaction-history.show', $sale))->whereNumber('sale'); // old links
 	
 	// Barcode Routes (View and Search for all)
 	Route::get('/barcodes', [BarcodeController::class, 'index'])->name('barcodes.index');

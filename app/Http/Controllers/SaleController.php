@@ -23,34 +23,7 @@ class SaleController extends Controller
         $startDate = Carbon::parse($startDate)->startOfDay();
         $endDate = Carbon::parse($endDate)->endOfDay();
 
-        // Get transactions data with filters
-        $query = Transaction::with(['cashier', 'transactionItems.item.category'])
-            ->whereBetween('transaction_date', [$startDate, $endDate])
-            ->where('status', 'completed');
-
-        // Search functionality
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('transaction_code', 'like', "%{$search}%")
-                  ->orWhereHas('cashier', function($cashierQuery) use ($search) {
-                      $cashierQuery->where('name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('transactionItems', function($itemQuery) use ($search) {
-                      // Name/SKU as sold, so items renamed or deleted later are still found
-                      $itemQuery->where('item_name', 'like', "%{$search}%")
-                               ->orWhere('item_sku', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        // Filter by user role
         $user = auth()->user();
-        if ($user->isKasir()) {
-            $query->where('cashier_id', $user->id);
-        }
-
-        $transactions = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
 
         // Get statistics
         $stats = $this->getSalesStatistics($startDate, $endDate, $user);
@@ -65,7 +38,6 @@ class SaleController extends Controller
         $dailySales = $this->getDailySalesData($startDate, $endDate, $user);
 
         return view('pages.sales.index', compact(
-            'transactions', 
             'stats', 
             'topSellingItems', 
             'salesByCategory', 
@@ -162,15 +134,5 @@ class SaleController extends Controller
         return $query->groupBy('date')
             ->orderBy('date')
             ->get();
-    }
-
-    public function show($id)
-    {
-        $transaction = Transaction::with(['cashier', 'transactionItems.item.category'])
-            // Kasir may only see their own sales (same rule as the list)
-            ->when(auth()->user()->isKasir(), fn ($q) => $q->where('cashier_id', auth()->id()))
-            ->findOrFail($id);
-            
-        return view('pages.sales.show', compact('transaction'));
     }
 }

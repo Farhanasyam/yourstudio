@@ -30,8 +30,7 @@ class KasirController extends Controller
     public function index()
     {
         return view('pages.kasir.index', [
-            'openShift' => CashShift::openFor(Auth::id()),
-            'requireShift' => (bool) SystemSetting::get('require_cash_shift', false),
+            'shiftState' => CashShift::stateFor(Auth::id()),
         ]);
     }
 
@@ -164,6 +163,7 @@ class KasirController extends Controller
             'items' => $items,
             'settings' => $settings,
             'cashier' => ['id' => Auth::id(), 'name' => Auth::user()->name],
+            'shift' => CashShift::stateFor(Auth::id()),
             'csrf_token' => csrf_token(),
             'generated_at' => now()->toIso8601String(),
         ]);
@@ -223,12 +223,12 @@ class KasirController extends Controller
             $offline = $request->boolean('offline');
 
             // The sale goes into the cashier's open shift. Offline sales already happened, so they
-            // are accepted even when the store requires a shift.
+            // are accepted even when the store requires a shift, but then an admin is told.
             $shift = CashShift::openFor(Auth::id());
             if (!$shift && !$offline && SystemSetting::get('require_cash_shift', false)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Buka shift terlebih dahulu (menu Shift Kasir) sebelum menyimpan transaksi.',
+                    'message' => 'Buka shift dulu di bagian atas halaman Kasir, lalu proses lagi pembayarannya.',
                 ], 422);
             }
 
@@ -370,6 +370,8 @@ class KasirController extends Controller
                     $shift = CashShift::runningAt(Auth::id(), $transactionDate);
                     if ($shift && !$shift->isOpen()) {
                         $issues[] = 'Masuk ke shift ' . $shift->opened_at->format('d/m/Y H:i') . ' yang sudah ditutup; selisih kas shift itu dihitung ulang';
+                    } elseif (!$shift && SystemSetting::get('require_cash_shift', false)) {
+                        $issues[] = 'Tidak ada shift yang terbuka saat penjualan ini, jadi tidak masuk hitungan kas shift mana pun';
                     }
                 }
 

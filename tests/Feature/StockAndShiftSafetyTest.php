@@ -62,8 +62,7 @@ class StockAndShiftSafetyTest extends TestCase
         $item->update(['stock_quantity' => 5]);
 
         // Deleting an increase whose goods were sold is refused (stock would go negative)
-        $this->actingAs($admin)->post('/stock-adjustments', ['item_id' => $item->id, 'type' => 'increase', 'quantity' => 10,
-            'reason' => array_key_first(StockAdjustment::REASONS), 'adjustment_date' => now()->toDateString()]);
+        $this->actingAs($admin)->post('/stock-opname', ['location' => 'offline', 'reason' => 'found', 'items' => [['item_id' => $item->id, 'quantity' => 10]]]);
         $adjustment = StockAdjustment::latest('id')->first();
         $item->update(['stock_quantity' => 3]); // most of it sold
         $this->delete("/stock-adjustments/{$adjustment->id}");

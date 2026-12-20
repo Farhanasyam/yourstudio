@@ -2,12 +2,17 @@
 
 namespace Tests;
 
+use App\Models\SystemSetting;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
 
 abstract class TestCase extends BaseTestCase
 {
     use CreatesApplication;
+
+    /** Most tests are not about shifts and sell without one; set to true to keep the store's default. */
+    protected bool $requireShift = false;
 
     /** @var string[] failed checks collected by check() */
     private array $failedChecks = [];
@@ -20,6 +25,10 @@ abstract class TestCase extends BaseTestCase
         $database = DB::connection()->getDatabaseName();
         if (!str_ends_with((string) $database, '_test')) {
             $this->fail("Tests must run on a *_test database, not \"{$database}\". Check DB_DATABASE in phpunit.xml.");
+        }
+
+        if (!$this->requireShift && in_array(RefreshDatabase::class, class_uses_recursive($this), true)) {
+            SystemSetting::where('key', 'require_cash_shift')->first()?->update(['value' => '0']);
         }
     }
 

@@ -13,16 +13,16 @@
                         @csrf
                         <div class="card-header pb-0">
                             <div class="d-flex align-items-center">
-                                <p class="mb-0">Edit Profile</p>
-                                <button type="submit" class="btn btn-primary btn-sm ms-auto">Save Changes</button>
+                                <p class="mb-0">Edit Profil</p>
+                                <button type="submit" class="btn btn-primary btn-sm ms-auto">Simpan Perubahan</button>
                             </div>
                         </div>
                         <div class="card-body">
-                            <p class="text-uppercase text-sm">Basic Information</p>
+                            <p class="text-uppercase text-sm">Informasi Dasar</p>
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="name" class="form-control-label">Full Name</label>
+                                        <label for="name" class="form-control-label">Nama Lengkap</label>
                                         <input class="form-control @error('name') is-invalid @enderror" 
                                                type="text" 
                                                name="name" 
@@ -36,7 +36,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="email" class="form-control-label">Email Address</label>
+                                        <label for="email" class="form-control-label">Email</label>
                                         <input class="form-control @error('email') is-invalid @enderror" 
                                                type="email" 
                                                name="email" 
@@ -51,11 +51,11 @@
                             </div>
                             
                             <hr class="horizontal dark">
-                            <p class="text-uppercase text-sm">Change Password</p>
+                            <p class="text-uppercase text-sm">Ganti Password</p>
                             <div class="row">
                                 <div class="col-md-4">
                                     <div class="form-group">
-                                        <label for="current_password" class="form-control-label">Current Password</label>
+                                        <label for="current_password" class="form-control-label">Password Saat Ini</label>
                                         <input class="form-control @error('current_password') is-invalid @enderror" 
                                                type="password" 
                                                name="current_password" 
@@ -67,7 +67,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <div class="form-group">
-                                        <label for="new_password" class="form-control-label">New Password</label>
+                                        <label for="new_password" class="form-control-label">Password Baru</label>
                                         <input class="form-control @error('new_password') is-invalid @enderror" 
                                                type="password" 
                                                name="new_password" 
@@ -79,7 +79,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <div class="form-group">
-                                        <label for="new_password_confirmation" class="form-control-label">Confirm New Password</label>
+                                        <label for="new_password_confirmation" class="form-control-label">Ulangi Password Baru</label>
                                         <input class="form-control" 
                                                type="password" 
                                                name="new_password_confirmation" 
@@ -91,7 +91,7 @@
                                 <div class="col-12">
                                     <p class="text-xs text-secondary mb-0">
                                         <i class="ni ni-bell-55 me-1"></i>
-                                        Leave password fields empty if you don't want to change your password
+                                        Kosongkan kolom password kalau tidak ingin menggantinya
                                     </p>
                                 </div>
                             </div>
@@ -102,19 +102,19 @@
             <div class="col-md-4">
                 <div class="card">
                     <div class="card-header pb-0">
-                        <h6>Profile Information</h6>
+                        <h6>Informasi Profil</h6>
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
-                            <label class="form-control-label">Current Name</label>
+                            <label class="form-control-label">Nama</label>
                             <p class="text-sm font-weight-bold">{{ auth()->user()->name }}</p>
                         </div>
                         <div class="mb-3">
-                            <label class="form-control-label">Current Email</label>
+                            <label class="form-control-label">Email</label>
                             <p class="text-sm font-weight-bold">{{ auth()->user()->email }}</p>
                         </div>
                         <div class="mb-3">
-                            <label class="form-control-label">Role</label>
+                            <label class="form-control-label">Peran</label>
                             <p class="text-sm font-weight-bold">{{ ucfirst(auth()->user()->role) }}</p>
                         </div>
                         <div class="mb-3">

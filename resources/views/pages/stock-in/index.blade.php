@@ -18,37 +18,34 @@
                         ],
                         [
                             'name' => 'start_date',
-                            'label' => 'Start Date',
+                            'label' => 'Dari Tanggal',
                             'type' => 'date'
                         ],
                         [
                             'name' => 'end_date',
-                            'label' => 'End Date',
+                            'label' => 'Sampai Tanggal',
                             'type' => 'date'
                         ],
                         [
-                            'name' => 'status',
-                            'label' => 'Status',
+                            'name' => 'location',
+                            'label' => 'Masuk ke',
                             'type' => 'select',
-                            'options' => [
-                                'completed' => 'Completed',
-                                'pending' => 'Pending'
-                            ]
+                            'options' => \App\Models\ItemStock::LOCATIONS
                         ]
                     ];
                 @endphp
                 
                 <x-search-form 
-                    placeholder="Search stock in by code, supplier, item, user, or notes..." 
+                    placeholder="Cari kode, supplier, barang, pengguna, atau catatan..." 
                     :filters="$filters" 
                     :showFilters="true" />
                 
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Stock In Transactions</h6>
+                            <h6>Daftar Stok Masuk</h6>
                             <a href="{{ route('stock-in.create') }}" class="btn btn-primary btn-sm">
-                                <i class="fas fa-plus"></i> Add Stock In
+                                <i class="fas fa-plus"></i> Tambah Stok Masuk
                             </a>
                         </div>
                     </div>

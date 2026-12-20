@@ -11,13 +11,13 @@
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Category Details</h6>
+                            <h6>Detail Kategori</h6>
                             <div>
                                 <a href="{{ route('categories.edit', $category) }}" class="btn btn-primary btn-sm">
                                     <i class="fas fa-edit"></i> Edit
                                 </a>
                                 <a href="{{ route('categories.index') }}" class="btn btn-secondary btn-sm ms-2">
-                                    <i class="fas fa-arrow-left"></i> Back to Categories
+                                    <i class="fas fa-arrow-left"></i> Kembali
                                 </a>
                             </div>
                         </div>
@@ -25,24 +25,24 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col-md-6">
-                                <h6 class="text-uppercase text-body text-xs font-weight-bolder">Basic Information</h6>
+                                <h6 class="text-uppercase text-body text-xs font-weight-bolder">Informasi Dasar</h6>
                                 <div class="row">
                                     <div class="col-12">
                                         <div class="form-group">
-                                            <label class="form-control-label">Name</label>
+                                            <label class="form-control-label">Nama</label>
                                             <p class="form-control-static">{{ $category->name }}</p>
                                         </div>
                                     </div>
                                     <div class="col-12">
                                         <div class="form-group">
-                                            <label class="form-control-label">Code</label>
-                                            <p class="form-control-static">{{ $category->code ?? 'N/A' }}</p>
+                                            <label class="form-control-label">Kode</label>
+                                            <p class="form-control-static">{{ $category->code ?? '-' }}</p>
                                         </div>
                                     </div>
                                     <div class="col-12">
                                         <div class="form-group">
-                                            <label class="form-control-label">Description</label>
-                                            <p class="form-control-static">{{ $category->description ?? 'N/A' }}</p>
+                                            <label class="form-control-label">Deskripsi</label>
+                                            <p class="form-control-static">{{ $category->description ?? '-' }}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -52,7 +52,7 @@
                                 <div class="row">
                                     <div class="col-12">
                                         <div class="form-group">
-                                            <label class="form-control-label">Total Items</label>
+                                            <label class="form-control-label">Jumlah Barang</label>
                                             <p class="form-control-static">
                                                 <span class="badge badge-sm bg-gradient-success">{{ $category->items->count() }} items</span>
                                             </p>
@@ -60,13 +60,13 @@
                                     </div>
                                     <div class="col-12">
                                         <div class="form-group">
-                                            <label class="form-control-label">Created At</label>
+                                            <label class="form-control-label">Dibuat</label>
                                             <p class="form-control-static">{{ $category->created_at->format('d M Y, H:i') }}</p>
                                         </div>
                                     </div>
                                     <div class="col-12">
                                         <div class="form-group">
-                                            <label class="form-control-label">Last Updated</label>
+                                            <label class="form-control-label">Terakhir Diperbarui</label>
                                             <p class="form-control-static">{{ $category->updated_at->format('d M Y, H:i') }}</p>
                                         </div>
                                     </div>
@@ -76,15 +76,15 @@
                         
                         @if($category->items->count() > 0)
                             <hr class="horizontal dark">
-                            <h6 class="text-uppercase text-body text-xs font-weight-bolder mb-3">Items in this Category</h6>
+                            <h6 class="text-uppercase text-body text-xs font-weight-bolder mb-3">Barang di Kategori Ini</h6>
                             <div class="table-responsive p-0">
                                 <table class="table align-items-center mb-0">
                                     <thead>
                                         <tr>
-                                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Item</th>
+                                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Barang</th>
                                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">SKU</th>
-                                            <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Stock</th>
-                                            <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Price</th>
+                                            <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Stok</th>
+                                            <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Harga</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -105,7 +105,7 @@
                                                     @if($item->stock_quantity <= $item->minimum_stock && $item->stock_quantity > 0)
                                                         <span class="badge badge-sm bg-gradient-warning">{{ $item->stock_quantity }} {{ $item->unit }}</span>
                                                     @elseif($item->stock_quantity <= 0)
-                                                        <span class="badge badge-sm bg-gradient-danger">Out of Stock</span>
+                                                        <span class="badge badge-sm bg-gradient-danger">Habis</span>
                                                     @else
                                                         <span class="badge badge-sm bg-gradient-success">{{ $item->stock_quantity }} {{ $item->unit }}</span>
                                                     @endif

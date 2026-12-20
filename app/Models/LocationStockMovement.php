@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Model;
 class LocationStockMovement extends Model
 {
     public const TYPES = [
+        'stock_in' => 'Stok Masuk',
+        'stock_in_edit' => 'Edit Stok Masuk',
+        'stock_in_delete' => 'Hapus Stok Masuk',
         'adjustment' => 'Penyesuaian Stok',
         'transfer_in' => 'Pindah Stok Masuk',
         'transfer_out' => 'Pindah Stok Keluar',

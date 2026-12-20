@@ -116,7 +116,7 @@
                                         <hr>
                                         <div class="row">
                                             <div class="col-sm-3">
-                                                <p class="mb-0 text-sm font-weight-bold">Role</p>
+                                                <p class="mb-0 text-sm font-weight-bold">Peran</p>
                                             </div>
                                             <div class="col-sm-9">
                                                 <p class="text-muted mb-0">{{ ucfirst($user->role) }}</p>
@@ -125,7 +125,7 @@
                                         <hr>
                                         <div class="row">
                                             <div class="col-sm-3">
-                                                <p class="mb-0 text-sm font-weight-bold">Status Approval</p>
+                                                <p class="mb-0 text-sm font-weight-bold">Persetujuan</p>
                                             </div>
                                             <div class="col-sm-9">
                                                 <p class="text-muted mb-0">{{ ucfirst($user->approval_status) }}</p>
@@ -209,7 +209,7 @@
                                                 <div class="text-center">
                                                     <i class="ni ni-cart text-primary text-lg"></i>
                                                     <h4 class="font-weight-bolder">{{ $user->stockIns->count() }}</h4>
-                                                    <p class="text-sm">Stock In</p>
+                                                    <p class="text-sm">Stok Masuk</p>
                                                 </div>
                                             </div>
                                             <div class="col-md-3 col-6">

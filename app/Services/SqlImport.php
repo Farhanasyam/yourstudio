@@ -132,7 +132,7 @@ class SqlImport
         // Stock only changes through stock in / adjustments / transfers, which write the kartu stok
         foreach (self::PROTECTED_COLUMNS as $column) {
             if (preg_match('/\b' . $column . '\b/i', $bare)) {
-                return "kolom {$column} tidak boleh diubah lewat impor (pakai Barang Masuk atau Penyesuaian Stok)";
+                return "kolom {$column} tidak boleh diubah lewat impor (pakai Stok Masuk atau Penyesuaian Stok)";
             }
         }
         // No other table of the database may be named anywhere (also not in a subquery or join)

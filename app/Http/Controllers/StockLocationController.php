@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\InsufficientStockException;
 use App\Models\Category;
 use App\Models\Item;
 use App\Models\ItemStock;
 use App\Models\LocationStockMovement;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
-/** Stock per place (gudang atas, toko, online), the gudang/online stock cards and their adjustments. */
+/** Stock per place (gudang atas, toko, online) and the gudang/online stock cards. */
 class StockLocationController extends Controller
 {
     public function index(Request $request)
@@ -43,6 +41,12 @@ class StockLocationController extends Controller
         $categories = Category::orderBy('name')->pluck('name', 'id');
 
         return view('pages.stock-locations.index', compact('items', 'totals', 'categories'));
+    }
+
+    /** JSON list for the scan box, re-read after an item was added in another tab */
+    public function items()
+    {
+        return response()->json(ItemStock::pickerItems());
     }
 
     /** Stock card of the gudang atas and online stock */
@@ -79,52 +83,5 @@ class StockLocationController extends Controller
         $items = Item::orderBy('name')->get(['id', 'name', 'sku']);
 
         return view('pages.stock-locations.movements', compact('movements', 'item', 'items'));
-    }
-
-    public function adjustForm(Request $request)
-    {
-        $items = ItemStock::itemsWithLocationStock()->where('is_active', true)->orderBy('name')->get();
-        $selected = $request->item_id;
-        $location = in_array($request->location, [ItemStock::GUDANG_ATAS, ItemStock::ONLINE], true) ? $request->location : ItemStock::GUDANG_ATAS;
-
-        return view('pages.stock-locations.adjust', compact('items', 'selected', 'location'));
-    }
-
-    /**
-     * Add, take or count (set) the gudang atas or online stock.
-     * The shop floor is adjusted on the Stock Adjustment page, which keeps its own records.
-     */
-    public function adjust(Request $request)
-    {
-        $data = $request->validate([
-            'item_id' => 'required|exists:items,id',
-            'location' => 'required|in:' . ItemStock::GUDANG_ATAS . ',' . ItemStock::ONLINE,
-            'type' => 'required|in:increase,decrease,set',
-            'quantity' => 'required|integer|min:0',
-            'notes' => 'nullable|string|max:255',
-        ]);
-        if ($data['type'] !== 'set' && $data['quantity'] < 1) {
-            return back()->withErrors(['quantity' => 'Jumlah minimal 1.'])->withInput();
-        }
-
-        $item = Item::findOrFail($data['item_id']);
-
-        try {
-            $after = DB::transaction(function () use ($item, $data) {
-                $current = ItemStock::quantitiesOf($item)[$data['location']];
-                $delta = match ($data['type']) {
-                    'increase' => $data['quantity'],
-                    'decrease' => -$data['quantity'],
-                    'set' => $data['quantity'] - $current,
-                };
-                $note = ($data['notes'] ?? null) ?: ($data['type'] === 'set' ? 'Stok opname' : null);
-                return ItemStock::change($item, $data['location'], $delta, 'adjustment', null, $note);
-            });
-        } catch (InsufficientStockException $e) {
-            return back()->with('error', $e->getMessage())->withInput();
-        }
-
-        return redirect()->route('stock-locations.index', ['search' => $item->sku])
-            ->with('success', "Stok {$item->name} di " . ItemStock::label($data['location']) . " sekarang {$after}.");
     }
 }

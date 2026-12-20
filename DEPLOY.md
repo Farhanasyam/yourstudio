@@ -50,7 +50,7 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 
 ## 4. Wajib setelah pemasangan pertama
 
-1. **Ganti semua password akun bawaan seeder** (`superadmin@yourstudio.com`, `admin@yourstudio.com`, `kasir1@...`, `kasir2@...`) lewat menu Profile Settings / User Management. Password bawaan tercantum di kode, jadi siapa pun yang melihat kodenya bisa login.
+1. **Ganti semua password akun bawaan seeder** (`superadmin@yourstudio.com`, `admin@yourstudio.com`, `kasir1@...`, `kasir2@...`) lewat menu Profil / Manajemen User. Password bawaan tercantum di kode, jadi siapa pun yang melihat kodenya bisa login.
 2. Hapus akun contoh yang tidak dipakai.
 3. Isi **harga jual** semua barang (barang dengan harga Rp 0 ditolak di kasir).
 4. Periksa **System Settings**: nama toko, alamat, dan teks struk.

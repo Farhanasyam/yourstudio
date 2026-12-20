@@ -15,11 +15,11 @@
                                autocomplete="off"
                                style="height: 38px; line-height: 1;">
                         <button class="btn btn-primary" type="submit" style="height: 38px; line-height: 1;">
-                            <i class="fas fa-search"></i> Search
+                            <i class="fas fa-search"></i> Cari
                         </button>
                         @if(request('search') || request()->except(['page', 'search']))
                             <a href="{{ request()->url() }}" class="btn btn-outline-secondary" style="height: 38px; line-height: 1;">
-                                <i class="fas fa-times"></i> Clear
+                                <i class="fas fa-times"></i> Reset
                             </a>
                         @endif
                     </div>
@@ -28,7 +28,7 @@
                 @if($showFilters && !empty($filters))
                     <div class="col-md-6">
                         <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#filterCollapse" style="height: 38px; line-height: 1;">
-                            <i class="fas fa-filter"></i> Filters
+                            <i class="fas fa-filter"></i> Filter
                         </button>
                     </div>
                 @endif
@@ -43,7 +43,7 @@
                                     <label for="{{ $filter['name'] }}" class="form-label">{{ $filter['label'] }}</label>
                                     @if($filter['type'] === 'select')
                                         <select class="form-select" name="{{ $filter['name'] }}" id="{{ $filter['name'] }}" style="height: 38px; line-height: 1;">
-                                            <option value="">All {{ $filter['label'] }}</option>
+                                            <option value="">Semua</option>
                                             @foreach($filter['options'] as $value => $label)
                                                 {{-- Compare as strings: option key '0' becomes int 0, and null == 0 would preselect it --}}
                                                 <option value="{{ $value }}" {{ request()->filled($filter['name']) && (string) request($filter['name']) === (string) $value ? 'selected' : '' }}>
@@ -73,10 +73,10 @@
                         <div class="row mt-3">
                             <div class="col-12">
                                 <button type="submit" class="btn btn-primary" style="height: 38px; line-height: 1;">
-                                    <i class="fas fa-filter"></i> Apply Filters
+                                    <i class="fas fa-filter"></i> Terapkan
                                 </button>
                                 <a href="{{ request()->url() }}" class="btn btn-outline-secondary" style="height: 38px; line-height: 1;">
-                                    <i class="fas fa-times"></i> Clear All
+                                    <i class="fas fa-times"></i> Reset
                                 </a>
                             </div>
                         </div>

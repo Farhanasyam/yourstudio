@@ -11,9 +11,9 @@
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Create Category</h6>
+                            <h6>Tambah Kategori</h6>
                             <a href="{{ route('categories.index') }}" class="btn btn-secondary btn-sm">
-                                <i class="fas fa-arrow-left"></i> Back to Categories
+                                <i class="fas fa-arrow-left"></i> Kembali
                             </a>
                         </div>
                     </div>
@@ -23,13 +23,13 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="name" class="form-control-label">Category Name</label>
+                                        <label for="name" class="form-control-label">Nama kategori</label>
                                         <input class="form-control @error('name') is-invalid @enderror" 
                                                type="text" 
                                                id="name" 
                                                name="name" 
                                                value="{{ old('name') }}" 
-                                               placeholder="Enter category name"
+                                               placeholder="Contoh: Cat Akrilik"
                                                required>
                                         @error('name')
                                             <div class="invalid-feedback">{{ $message }}</div>
@@ -38,12 +38,12 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="description" class="form-control-label">Description</label>
+                                        <label for="description" class="form-control-label">Deskripsi</label>
                                         <textarea class="form-control @error('description') is-invalid @enderror" 
                                                   id="description" 
                                                   name="description" 
                                                   rows="3" 
-                                                  placeholder="Enter category description">{{ old('description') }}</textarea>
+                                                  placeholder="Opsional">{{ old('description') }}</textarea>
                                         @error('description')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
@@ -52,10 +52,10 @@
                             </div>
                             <div class="d-flex justify-content-end">
                                 <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-save"></i> Create Category
+                                    <i class="fas fa-save"></i> Tambah Kategori
                                 </button>
                                 <a href="{{ route('categories.index') }}" class="btn btn-secondary ms-2">
-                                    Cancel
+                                    Batal
                                 </a>
                             </div>
                         </form>

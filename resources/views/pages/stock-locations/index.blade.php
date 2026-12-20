@@ -1,7 +1,7 @@
 @extends('layouts.app', ['class' => 'g-sidenav-show bg-gray-100'])
 
 @section('content')
-    @include('layouts.navbars.auth.topnav', ['title' => 'Stok Gudang & Online'])
+    @include('layouts.navbars.auth.topnav', ['title' => 'Stok per Lokasi'])
     <div id="alert">
         @include('components.alert')
     </div>
@@ -45,17 +45,6 @@
                         <h6 class="mb-0">Stok per Lokasi</h6>
                         <p class="text-xs text-secondary mb-0">Stok Offline (Toko) adalah stok yang dijual di kasir. Stok Online dipotong otomatis oleh penjualan Shopee.</p>
                     </div>
-                    <div class="d-flex gap-2 flex-wrap">
-                        <a href="{{ route('stock-locations.movements') }}" class="btn btn-outline-secondary btn-sm mb-0">
-                            <i class="fas fa-clipboard-list"></i> Riwayat Gudang & Online
-                        </a>
-                        <a href="{{ route('stock-locations.adjust-form') }}" class="btn btn-outline-primary btn-sm mb-0">
-                            <i class="fas fa-sliders-h"></i> Penyesuaian / Opname
-                        </a>
-                        <a href="{{ route('stock-transfers.create') }}" class="btn btn-primary btn-sm mb-0">
-                            <i class="fas fa-exchange-alt"></i> Ambil dari Gudang
-                        </a>
-                    </div>
                 </div>
             </div>
             <div class="card-body px-0 pt-0 pb-2">
@@ -97,7 +86,7 @@
                                             <a href="{{ route('stock-transfers.create', ['item_id' => $item->id]) }}" class="btn btn-link text-success p-1 mb-0" title="Pindah stok">
                                                 <i class="fas fa-exchange-alt text-sm"></i>
                                             </a>
-                                            <a href="{{ route('stock-locations.adjust-form', ['item_id' => $item->id]) }}" class="btn btn-link text-primary p-1 mb-0" title="Penyesuaian gudang / online">
+                                            <a href="{{ route('stock-opname.create', ['item_id' => $item->id]) }}" class="btn btn-link text-primary p-1 mb-0" title="Opname / penyesuaian">
                                                 <i class="fas fa-sliders-h text-sm"></i>
                                             </a>
                                             <a href="{{ route('stock-locations.movements', ['item_id' => $item->id]) }}" class="btn btn-link text-secondary p-1 mb-0" title="Riwayat">

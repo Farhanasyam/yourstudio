@@ -47,10 +47,10 @@ class RoleVisibilityTest extends TestCase
 
         foreach (['/items', "/items/{$item->id}", "/items/{$item->id}/edit"] as $url) {
             $html = $this->actingAs($admin)->get($url)->getContent();
-            $this->check("admin: no harga beli on $url", !str_contains($html, '31.337') && !str_contains($html, '31337') && !str_contains($html, 'Profit Margin'));
+            $this->check("admin: no harga beli on $url", !str_contains($html, '31.337') && !str_contains($html, '31337') && !str_contains($html, 'Margin Laba'));
         }
         $html = $this->actingAs($super)->get("/items/{$item->id}")->getContent();
-        $this->check('super admin sees harga beli and margin', str_contains($html, '31.337') && str_contains($html, 'Profit Margin'));
+        $this->check('super admin sees harga beli and margin', str_contains($html, '31.337') && str_contains($html, 'Margin Laba'));
 
         // An admin's save leaves the harga beli alone, even if one is sent
         $this->actingAs($admin)->put("/items/{$item->id}", [

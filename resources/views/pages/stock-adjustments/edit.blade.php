@@ -11,9 +11,9 @@
                 <div class="card mb-4">
                     <div class="card-header pb-0">
                         <div class="d-flex justify-content-between align-items-center">
-                            <h6>Edit Stock Adjustment - {{ $stockAdjustment->transaction_code }}</h6>
+                            <h6>Edit Penyesuaian - {{ $stockAdjustment->transaction_code }}</h6>
                             <a href="{{ route('stock-adjustments.index') }}" class="btn btn-secondary btn-sm">
-                                <i class="fas fa-arrow-left"></i> Back to List
+                                <i class="fas fa-arrow-left"></i> Kembali
                             </a>
                         </div>
                     </div>
@@ -24,15 +24,15 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="item_id" class="form-control-label">Item <span class="text-danger">*</span></label>
+                                        <label for="item_id" class="form-control-label">Barang <span class="text-danger">*</span></label>
                                         <select class="form-control @error('item_id') is-invalid @enderror" 
                                                 id="item_id" name="item_id" required>
-                                            <option value="">Select Item</option>
+                                            <option value="">Pilih barang</option>
                                             @foreach($items as $item)
                                                 <option value="{{ $item->id }}" 
                                                         data-stock="{{ $item->stock_quantity }}"
                                                         {{ (old('item_id', $stockAdjustment->item_id) == $item->id) ? 'selected' : '' }}>
-                                                    {{ $item->name }} (Current Stock: {{ $item->stock_quantity }})
+                                                    {{ $item->name }} (Stok: {{ $item->stock_quantity }})
                                                 </option>
                                             @endforeach
                                         </select>
@@ -40,13 +40,13 @@
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
                                         <small class="form-text text-muted">
-                                            Current Stock: <span id="current-stock">{{ $stockAdjustment->item->stock_quantity ?? 0 }}</span>
+                                            Stok saat ini: <span id="current-stock">{{ $stockAdjustment->item->stock_quantity ?? 0 }}</span>
                                         </small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="adjustment_date" class="form-control-label">Adjustment Date <span class="text-danger">*</span></label>
+                                        <label for="adjustment_date" class="form-control-label">Tanggal <span class="text-danger">*</span></label>
                                         <input type="date" class="form-control @error('adjustment_date') is-invalid @enderror" 
                                                id="adjustment_date" name="adjustment_date" 
                                                value="{{ old('adjustment_date', $stockAdjustment->adjustment_date->format('Y-m-d')) }}" required>
@@ -60,15 +60,15 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="type" class="form-control-label">Adjustment Type <span class="text-danger">*</span></label>
+                                        <label for="type" class="form-control-label">Jenis <span class="text-danger">*</span></label>
                                         <select class="form-control @error('type') is-invalid @enderror" 
                                                 id="type" name="type" required>
-                                            <option value="">Select Type</option>
+                                            <option value="">Pilih jenis</option>
                                             <option value="increase" {{ (old('type', $stockAdjustment->type) == 'increase') ? 'selected' : '' }}>
-                                                Increase (+)
+                                                Tambah (+)
                                             </option>
                                             <option value="decrease" {{ (old('type', $stockAdjustment->type) == 'decrease') ? 'selected' : '' }}>
-                                                Decrease (-)
+                                                Kurangi (-)
                                             </option>
                                         </select>
                                         @error('type')
@@ -78,7 +78,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="quantity" class="form-control-label">Quantity <span class="text-danger">*</span></label>
+                                        <label for="quantity" class="form-control-label">Jumlah <span class="text-danger">*</span></label>
                                         <input type="number" class="form-control @error('quantity') is-invalid @enderror" 
                                                id="quantity" name="quantity" min="1" 
                                                value="{{ old('quantity', $stockAdjustment->quantity) }}" required>
@@ -86,7 +86,7 @@
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
                                         <small class="form-text text-muted">
-                                            Stock After Adjustment: <span id="stock-after">{{ $stockAdjustment->stock_after }}</span>
+                                            Stok sesudahnya: <span id="stock-after">{{ $stockAdjustment->stock_after }}</span>
                                         </small>
                                     </div>
                                 </div>
@@ -95,10 +95,10 @@
                             <div class="row">
                                 <div class="col-md-12">
                                     <div class="form-group">
-                                        <label for="reason" class="form-control-label">Reason <span class="text-danger">*</span></label>
+                                        <label for="reason" class="form-control-label">Alasan <span class="text-danger">*</span></label>
                                         <select class="form-control @error('reason') is-invalid @enderror" 
                                                 id="reason" name="reason" required>
-                                            <option value="">Select Reason</option>
+                                            <option value="">Pilih alasan</option>
                                             @foreach(\App\Models\StockAdjustment::REASONS as $value => $label)
                                                 <option value="{{ $value }}"
                                                         {{ (old('reason', $stockAdjustment->reason) == $value) ? 'selected' : '' }}>
@@ -116,10 +116,10 @@
                             <div class="row">
                                 <div class="col-12">
                                     <div class="form-group">
-                                        <label for="notes" class="form-control-label">Notes</label>
+                                        <label for="notes" class="form-control-label">Catatan</label>
                                         <textarea class="form-control @error('notes') is-invalid @enderror" 
                                                   id="notes" name="notes" rows="3" 
-                                                  placeholder="Optional additional notes about this adjustment">{{ old('notes', $stockAdjustment->notes) }}</textarea>
+                                                  placeholder="Opsional">{{ old('notes', $stockAdjustment->notes) }}</textarea>
                                         @error('notes')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
@@ -130,8 +130,8 @@
                             <div class="row">
                                 <div class="col-12">
                                     <div class="d-flex justify-content-end">
-                                        <button type="button" class="btn btn-secondary me-2" onclick="window.history.back()">Cancel</button>
-                                        <button type="submit" class="btn btn-primary">Update Stock Adjustment</button>
+                                        <button type="button" class="btn btn-secondary me-2" onclick="window.history.back()">Batal</button>
+                                        <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
                                     </div>
                                 </div>
                             </div>

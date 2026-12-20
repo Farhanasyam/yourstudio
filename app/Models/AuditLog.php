@@ -33,7 +33,7 @@ class AuditLog extends Model
         Item::class => 'Barang',
         Category::class => 'Kategori',
         Supplier::class => 'Supplier',
-        StockIn::class => 'Barang Masuk',
+        StockIn::class => 'Stok Masuk',
         StockAdjustment::class => 'Penyesuaian Stok',
         Transaction::class => 'Transaksi',
         User::class => 'Pengguna',

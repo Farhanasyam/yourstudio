@@ -83,11 +83,11 @@ class SystemSettingSeeder extends Seeder
             ],
             [
                 'key' => 'require_cash_shift',
-                'value' => '0',
+                'value' => '1',
                 'type' => 'boolean',
                 'group' => 'kasir',
                 'label' => 'Wajib Buka Shift',
-                'description' => 'Kasir harus membuka shift (mengisi modal awal) sebelum bisa menyimpan transaksi. Transaksi offline tetap diterima.',
+                'description' => 'Halaman Kasir terkunci sampai shift dibuka (mengisi modal awal). Berlaku untuk semua peran. Saat offline, shift tetap bisa dibuka dan dikirim otomatis ketika internet kembali.',
                 'is_public' => false
             ],
             [

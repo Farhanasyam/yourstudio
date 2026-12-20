@@ -81,7 +81,7 @@ class User extends Authenticatable
 
     /**
      * Harga beli (modal) and margin of items: the owner only. Admins still enter purchase prices
-     * on Barang Masuk, but the item pages don't show them the cost or the profit.
+     * on Stok Masuk, but the item pages don't show them the cost or the profit.
      */
     public function canViewCost(): bool
     {

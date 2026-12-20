@@ -43,6 +43,6 @@ class UserProfileController extends Controller
 
 
 
-        return back()->with('success', 'Profile successfully updated');
+        return back()->with('success', 'Profil berhasil diperbarui.');
     }
 }

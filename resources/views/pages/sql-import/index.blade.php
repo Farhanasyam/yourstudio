@@ -134,7 +134,7 @@
                                 </ul>
                             </li>
                             <li class="mb-1">Tabel lain (pengguna, transaksi, stok, dll.) dan perintah seperti DROP, ALTER, TRUNCATE ditolak. File yang berisi satu saja perintah terlarang ditolak seluruhnya.</li>
-                            <li class="mb-1">Jumlah stok (<code>stock_quantity</code>) tidak bisa diubah lewat impor; pakai Barang Masuk atau Penyesuaian Stok agar tercatat di kartu stok.</li>
+                            <li class="mb-1">Jumlah stok (<code>stock_quantity</code>) tidak bisa diubah lewat impor; pakai Stok Masuk atau Penyesuaian Stok agar tercatat di kartu stok.</li>
                             <li class="mb-1">Semua perintah berjalan dalam satu transaksi: kalau satu gagal, tidak ada yang berubah.</li>
                             <li class="mb-1">Barang baru dari file langsung diberi barcode EAN-13.</li>
                             <li>Setiap import yang disimpan tercatat di <a href="{{ route('audit-logs.index') }}">Audit Log</a>, termasuk setiap barang yang ditambah atau diubah.</li>

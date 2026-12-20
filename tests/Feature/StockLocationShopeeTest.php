@@ -41,20 +41,20 @@ class StockLocationShopeeTest extends TestCase
 
     private function locations(): void
     {
-        $r = $this->post('/stock-locations/adjust', ['item_id' => $this->item->id, 'location' => 'gudang_atas', 'type' => 'increase', 'quantity' => 20]);
+        $opname = fn (string $location, string $reason, int $quantity, array $more = []) => $this->post('/stock-opname', [
+            'location' => $location, 'reason' => $reason, 'items' => [['item_id' => $this->item->id, 'quantity' => $quantity]]] + $more);
+
+        $r = $opname('gudang_atas', 'found', 20);
         $this->check('gudang atas +20', $this->stock()['gudang_atas'] === 20, $this->describe($r));
 
-        $this->post('/stock-locations/adjust', ['item_id' => $this->item->id, 'location' => 'online', 'type' => 'set', 'quantity' => 2, 'notes' => 'Hitung awal']);
+        $opname('online', 'correction', 2, ['notes' => 'Hitung awal']);
         $this->check('online opname to 2', $this->stock()['online'] === 2);
 
-        $r = $this->post('/stock-locations/adjust', ['item_id' => $this->item->id, 'location' => 'online', 'type' => 'decrease', 'quantity' => 5]);
-        $this->check('online cannot go below zero', $this->stock()['online'] === 2 && session('error'), $this->describe($r));
-
-        $r = $this->post('/stock-locations/adjust', ['item_id' => $this->item->id, 'location' => 'offline', 'type' => 'increase', 'quantity' => 5]);
-        $this->check('shop floor is not adjusted here', $this->stock()['offline'] === 3, $this->describe($r));
+        $r = $opname('online', 'lost', 5);
+        $this->check('online cannot go below zero', $this->stock()['online'] === 2 && session('errors'), $this->describe($r));
 
         $line = LocationStockMovement::where('item_id', $this->item->id)->where('location', 'online')->latest('id')->first();
-        $this->check('online card line', $line && $line->stock_before === 0 && $line->stock_after === 2 && $line->note === 'Hitung awal');
+        $this->check('online card line', $line && $line->stock_before === 0 && $line->stock_after === 2 && str_contains($line->note, 'Hitung awal'));
     }
 
     private function transfers(): void
@@ -252,7 +252,7 @@ class StockLocationShopeeTest extends TestCase
     private function pages(): void
     {
         foreach (['/stock-locations', '/stock-locations?location=gudang_atas', '/stock-locations/movements', "/stock-locations/movements?item_id={$this->item->id}",
-                  '/stock-locations/adjust', '/stock-transfers', "/stock-transfers/create?item_id={$this->item->id}&from=gudang_atas&to=online", '/shopee?status=CANCELLED'] as $url) {
+                  '/stock-opname', '/stock-locations/items', '/stock-transfers', "/stock-transfers/create?item_id={$this->item->id}&from=gudang_atas&to=online", '/shopee?status=CANCELLED'] as $url) {
             $r = $this->actingAs($this->admin)->get($url);
             $this->check("admin GET {$url}", $r->status() === 200, $this->describe($r));
         }

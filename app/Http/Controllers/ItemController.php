@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Barcode;
 use App\Models\Item;
+use App\Models\ItemStock;
 use App\Models\Category;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
@@ -117,26 +119,52 @@ class ItemController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
+        $request->merge(['barcode_value' => trim((string) $request->barcode_value)]);
+        $data = $request->validate([
             'name' => 'required|string|max:255',
-            'sku' => 'required|string|max:100|unique:items',
+            'sku' => 'nullable|string|max:100|unique:items', // empty: the Item model makes one
             'description' => 'nullable|string',
             'category_id' => 'required|exists:categories,id',
             'supplier_id' => 'nullable|exists:suppliers,id',
             'purchase_price' => 'required|numeric|min:0',
             'selling_price' => 'required|numeric|min:0',
             'stock_quantity' => 'required|integer|min:0',
-            'minimum_stock' => 'required|integer|min:0',
-            'unit' => 'required|string|max:50',
+            'minimum_stock' => 'nullable|integer|min:0',
+            'unit' => 'nullable|string|max:50',
+            'barcode_value' => ['nullable', 'string', 'max:100', 'regex:/^[\x20-\x7E]+$/', function ($attribute, $value, $fail) {
+                if (Barcode::valueTaken($value)) {
+                    $fail("Barcode {$value} sudah dipakai barang lain.");
+                }
+            }],
+        ], [
+            'barcode_value.regex' => 'Kode barcode hanya boleh huruf, angka dan tanda baca biasa.',
         ]);
 
-        if ($validator->fails()) {
-            return redirect()->back()->withErrors($validator)->withInput();
+        $barcode = $data['barcode_value'] ?? null;
+        unset($data['barcode_value']);
+        $data['minimum_stock'] ??= 0;
+        $data['unit'] ??= 'pcs';
+
+        $item = DB::transaction(function () use ($data, $barcode) {
+            $item = Item::create($data);
+            $value = $barcode ?: Barcode::generateValue($item->id);
+            Barcode::create([
+                'item_id' => $item->id,
+                'barcode_value' => $value,
+                'barcode_type' => Barcode::detectType($value),
+                'is_active' => true,
+                'created_by' => Auth::id(),
+                'is_printed' => false,
+            ]);
+            return $item;
+        });
+
+        if ($request->expectsJson()) { // added from within Stok Masuk
+            return response()->json(['item' => ItemStock::pickerItems([], $item->id)->first()], 201);
         }
 
-        Item::create($request->all());
-
-        return redirect()->route('items.index')->with('success', 'Item created successfully.');
+        // The detail page offers the next step: print the label, or add another item
+        return redirect()->route('items.show', $item)->with('success', "{$item->name} sudah ditambahkan dan bisa langsung dijual di kasir.");
     }
 
     /**
@@ -169,7 +197,7 @@ class ItemController extends Controller
             'description' => 'nullable|string',
             'category_id' => 'required|exists:categories,id',
             'supplier_id' => 'nullable|exists:suppliers,id',
-            // Only the owner sees (and so can change) the harga beli here; admins change it via Barang Masuk
+            // Only the owner sees (and so can change) the harga beli here; admins change it via Stok Masuk
             'purchase_price' => Auth::user()->canViewCost() ? 'required|numeric|min:0' : 'nullable',
             'selling_price' => 'required|numeric|min:0',
             'stock_quantity' => 'required|integer', // may be minus already (oversold); checked below
@@ -213,7 +241,7 @@ class ItemController extends Controller
             return redirect()->back()->withInput()->with('error', $error);
         }
 
-        return redirect()->route('items.index')->with('success', 'Item updated successfully.');
+        return redirect()->route('items.index')->with('success', 'Barang berhasil diperbarui.');
     }
 
     /**
@@ -234,12 +262,12 @@ class ItemController extends Controller
 
         if ($hasHistory) {
             return redirect()->route('items.index')
-                ->with('error', 'Item tidak dapat dihapus karena sudah memiliki riwayat transaksi/stok. Nonaktifkan item melalui menu Edit.');
+                ->with('error', 'Barang tidak dapat dihapus karena sudah memiliki riwayat transaksi atau stok. Nonaktifkan lewat Edit.');
         }
 
         $item->delete();
 
-        return redirect()->route('items.index')->with('success', 'Item deleted successfully.');
+        return redirect()->route('items.index')->with('success', 'Barang berhasil dihapus.');
     }
 
     /**
@@ -311,7 +339,7 @@ class ItemController extends Controller
 
             if (empty($data)) {
                 Storage::disk('public')->delete($filePath);
-                return redirect()->back()->with('error', 'No valid data found in the file. Please check the file format and ensure it has data rows after the header.');
+                return redirect()->back()->with('error', 'Tidak ada data di file. Pastikan ada baris barang di bawah baris judul kolom.');
             }
 
             // Debug: Log the parsed data count
@@ -338,7 +366,7 @@ class ItemController extends Controller
                 if (!empty($result['error_details'])) {
                     $errorDetails = implode("\n", array_slice($result['error_details'], 0, 5)); // Show first 5 errors
                     if (count($result['error_details']) > 5) {
-                        $errorDetails .= "\n... and " . (count($result['error_details']) - 5) . " more errors";
+                        $errorDetails .= "\n... dan " . (count($result['error_details']) - 5) . " kesalahan lain";
                     }
                     session()->flash('error_details', $errorDetails);
                 }
@@ -348,7 +376,7 @@ class ItemController extends Controller
             return redirect()->route('items.index')->with($result['skipped'] > 0 ? 'warning' : 'success', $message);
 
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error importing file: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal mengimpor file: ' . $e->getMessage());
         }
     }
 
